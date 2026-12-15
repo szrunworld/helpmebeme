@@ -82,7 +82,7 @@ struct TransferView: View {
 
     private var sendForm: some View {
         Group {
-            Text("录音包含原声和标记。感受和完整转写可选，健康读数不传输。每次最多 20 条，音频合计 12 MB。")
+            Text("录音包含原声和标记。感受和完整转写可选，健康读数、记忆分类、进度和理由不传输。每次最多 20 条，音频合计 12 MB。")
                 .font(.callout).foregroundStyle(.secondary)
             SecureField("输入接收端的 24 位配对码", text: $code).textFieldStyle(.roundedBorder)
                 .autocorrectionDisabled()

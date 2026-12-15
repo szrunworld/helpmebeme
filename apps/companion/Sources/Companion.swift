@@ -61,15 +61,19 @@ private struct Timeline: View {
     @State private var transfer = false
     private enum Section: String, CaseIterable { case timeline = "时间线", review = "回顾", recall = "找回", memories = "记忆" }
     @State private var section: Section = .timeline
+    @State private var memoryFilter = MemoryListFilter.all
     @State private var query = ""
     @State private var expanded: Set<UUID> = []
     @State private var eraseText: Entry?
     @AppStorage("voiceRetention") private var retention = ""
     private var busy: Bool { model.draft != nil || model.pending }
     private var filtered: [Entry] {
-        model.items.filter { ($0.kind == .memory) == (section == .memories) }.filter { item in
+        model.items.filter {
+            section == .memories ? $0.kind == .memory && memoryFilter.matches($0) : $0.kind != .memory
+        }.filter { item in
             query.isEmpty || item.title.localizedCaseInsensitiveContains(query)
                 || item.feeling.localizedCaseInsensitiveContains(query)
+                || item.memoryDetails?.reason.localizedCaseInsensitiveContains(query) == true
                 || item.transcript?.lines.contains { $0.text.localizedCaseInsensitiveContains(query) } == true
                 || item.checkIns.contains { $0.feeling.localizedCaseInsensitiveContains(query) }
         }
@@ -108,13 +112,13 @@ private struct Timeline: View {
             if section == .review {
                 ReviewView(model: model)
             } else if section == .recall {
-                RecallView(model: model)
+                FindView(model: model)
             } else {
                 if section == .timeline { recorder.padding(.horizontal, 20).padding(.bottom, 12) }
                 timeline
             }
         }
-        .onChange(of: section) { _, _ in query = ""; model.stopPlayer(); model.reload() }
+        .onChange(of: section) { _, _ in query = ""; memoryFilter = .all; model.stopPlayer(); model.reload() }
         #if os(macOS)
         .sheet(isPresented: $choosingApps) {
             ActivitySetup { apps, minutes in activity.start(apps, minutes: minutes, model: model) }
@@ -141,6 +145,12 @@ private struct Timeline: View {
                                 .disabled(busy || !model.ready)
                         }
                         #endif
+                        if section == .memories {
+                            Button {
+                                memoryFilter = .all
+                                editing = Entry(.memory, title: "")
+                            } label: { Label("写记忆", systemImage: "plus.circle") }.disabled(!model.ready)
+                        }
                         if section == .timeline { Menu {
                             Button("导入手表或手机录音") { audioImport = true; importing = true }
                             #if os(macOS)
@@ -152,6 +162,13 @@ private struct Timeline: View {
                         } label: { Label("添加记录", systemImage: "plus.circle") }
                         .fixedSize().disabled(busy || !model.ready) }
                     }
+                    if section == .memories {
+                        Picker("分类", selection: $memoryFilter) {
+                            ForEach(MemoryListFilter.allCases, id: \.self) { value in
+                                Text(value.rawValue).tag(value)
+                            }
+                        }.pickerStyle(.segmented).labelsHidden()
+                    }
                     if !model.items.isEmpty {
                         TextField(section == .memories ? "搜索记忆" : "搜索标题、感受和转写文字", text: $query)
                             .textFieldStyle(.roundedBorder)
@@ -159,9 +176,9 @@ private struct Timeline: View {
                     if filtered.isEmpty {
                         VStack(spacing: 10) {
                             Image(systemName: "leaf").font(.title2).foregroundStyle(forest)
-                            Text(query.isEmpty ? (section == .memories ? "还没有确认的记忆" : "时间线还是空的") : "没有匹配的记录")
+                            Text(query.isEmpty && memoryFilter == .all ? (section == .memories ? "还没有确认的记忆" : "时间线还是空的") : "没有匹配的记录")
                                 .font(.headline)
-                            Text(query.isEmpty ? (section == .memories ? "在「回顾」里选择一句话，确认后会保留在这里。" : "录音、随记和导入的电脑活动\n会按发生时间排列在这里。") : "试试另一个关键词。")
+                            Text(query.isEmpty ? (section == .memories ? "在「回顾」里留下一句话，或直接写一条想法和决定。" : "录音、随记和导入的电脑活动\n会按发生时间排列在这里。") : "试试另一个关键词。")
                                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         }.frame(maxWidth: .infinity).padding(.vertical, 35)
                     }
@@ -302,7 +319,7 @@ private struct Timeline: View {
                 let voice = item.kind == .voice
                 Image(systemName: voice ? "waveform" : item.kind == .desktop ? "laptopcomputer" : "pencil")
                 Text(item.start.formatted(date: .omitted, time: .shortened)).monospacedDigit()
-                Text(voice ? clock(item.seconds) : item.kind == .desktop ? item.categoryName + " · " + reviewDuration(item.seconds) : item.kind == .memory ? "记忆" : "随记")
+                Text(voice ? clock(item.seconds) : item.kind == .desktop ? item.categoryName + " · " + reviewDuration(item.seconds) : item.kind == .memory ? (item.memoryDetails?.category.title ?? "记忆") : "随记")
                 Spacer()
                 Menu {
                     if item.kind != .desktop {
@@ -328,6 +345,18 @@ private struct Timeline: View {
                     .font(.caption).foregroundStyle(forest)
             }
             Text(item.title).font(.headline).textSelection(.enabled)
+            if let details = item.memoryDetails {
+                if details.category == .decision {
+                    Text(details.reason.isEmpty ? "尚未填写理由" : "当时的理由 · " + details.reason)
+                        .font(.callout).textSelection(.enabled)
+                } else if details.category == .idea {
+                    HStack {
+                        Text(details.completed ? "已完成" : "待跟进").foregroundStyle(forest)
+                        Spacer()
+                        IdeaProgressButton(model: model, item: item)
+                    }
+                }
+            }
             if item.kind == .memory && item.sourceOffset != nil {
                 if let source = item.playableSource(in: model.items) {
                     Button(model.playing == source.id ? "停止" : "回听记忆原声") {
@@ -515,9 +544,14 @@ private struct TimelineActions: ViewModifier {
         .onChange(of: scenePhase) { _, phase in model.sceneChanged(phase) }
         .onDisappear { model.cancelRequest(); model.cancelSpeech(); model.finish(interrupted: true); model.stopPlayer() }
         .sheet(item: $editing) { item in
-            EditItem(item: item, existing: model.items.contains(where: { $0.id == item.id })) { updated, existing in
-                try model.save(updated, edit: existing)
-                query = ""
+            let existing = model.items.contains(where: { $0.id == item.id })
+            if item.kind == .memory {
+                MemoryEditor(model: model, memory: item, existing: existing) { query = "" }
+            } else {
+                EditItem(item: item, existing: existing) { updated, existing in
+                    try model.save(updated, edit: existing)
+                    query = ""
+                }
             }
         }
         .sheet(item: $incoming) { pending in

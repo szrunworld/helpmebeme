@@ -63,14 +63,8 @@ struct ReviewView: View {
             }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
         }
         .sheet(item: $candidate) { source in
-            SaveMemory(source: source) { text in
-                guard model.items.contains(where: { $0.id == source.id && ($0.expires ?? .distantFuture) > Date() })
-                else { throw JournalError.unavailable }
-                var memory = Entry(.memory, title: text, start: source.start)
-                memory.sourceID = source.id
-                memory.sourceOffset = source.offset
-                try model.save(memory)
-                status = "已留作记忆，可在「记忆」里查看和删除。"
+            MemoryEditor(model: model, memory: source.memoryDraft) {
+                status = "已保存，可在「记忆」里查看和删除。"
             }
         }
         .onChange(of: review.sources) { _, _ in reset() }
@@ -175,30 +169,11 @@ struct ReviewView: View {
     }
 }
 
-private struct SaveMemory: View {
-    let source: DayReview.Source
-    let save: (String) throws -> Void
-    @State private var text = ""
-    @State private var errorText = ""
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("想留住哪一句？").font(.title2)
-            TextEditor(text: $text).frame(height: 110).padding(8).background(Color.white)
-            Text("保存文字和本机来源位置。删除原声后记忆仍保留，直到你主动删除。不会用于生成回顾。")
-                .font(.callout).foregroundStyle(.secondary)
-            if !errorText.isEmpty { Text(errorText).foregroundStyle(.red) }
-            HStack {
-                Button("取消") { dismiss() }
-                Spacer()
-                Button("确认保存") {
-                    do { try save(text.trimmingCharacters(in: .whitespacesAndNewlines)); dismiss() }
-                    catch { errorText = error.localizedDescription }
-                }.buttonStyle(.borderedProminent)
-                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-        }.padding(24).frame(minWidth: 310, idealWidth: 405)
-            .onAppear { text = source.excerpt }
+private extension DayReview.Source {
+    var memoryDraft: Entry {
+        var memory = Entry(.memory, title: excerpt, start: start)
+        memory.sourceID = id
+        memory.sourceOffset = offset
+        return memory
     }
 }

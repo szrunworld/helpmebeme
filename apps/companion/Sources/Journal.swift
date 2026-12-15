@@ -17,6 +17,7 @@ struct Entry: Codable, Identifiable, Equatable {
     var pairedWatch: Bool?
     var receivedCopy: Bool?
     var foregroundApp: Bool?
+    var memoryDetails: MemoryDetails?
     var sourceID: UUID?
     var sourceOffset: Double?
     var interrupted = false

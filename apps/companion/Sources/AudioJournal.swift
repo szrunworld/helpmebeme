@@ -68,6 +68,13 @@ final class AudioJournal: NSObject, ObservableObject, AVAudioPlayerDelegate {
         reload()
     }
 
+    func changeIdeaStatus(_ id: UUID) throws {
+        guard var entry = items.first(where: { $0.id == id && $0.kind == .memory }),
+              entry.memoryDetails?.category == .idea else { throw JournalError.unavailable }
+        entry.memoryDetails?.completed.toggle()
+        try save(entry, edit: true)
+    }
+
     func importVoice(_ file: VoiceImport, title: String, start: Date, watch: Bool, temporary: Bool) throws {
         guard let journal, draft == nil, !pending else { throw JournalError.unavailable }
         _ = try journal.importVoice(file, title: title, start: start, watch: watch, temporary: temporary)

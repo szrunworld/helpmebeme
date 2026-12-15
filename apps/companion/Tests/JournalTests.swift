@@ -27,6 +27,7 @@ struct JournalTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try Journal(root: root)
         try testReview(store)
+        try testQuestions(store)
         try testActivity(store)
         try testWeek()
         try testRecall()
