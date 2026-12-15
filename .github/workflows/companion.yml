@@ -18,8 +18,8 @@ jobs:
         working-directory: apps/companion
     steps:
       - uses: actions/checkout@v6
-      - name: Test local files and audio decoding
-        run: ./test.sh
+      - name: Test local files, audio and loopback transfer
+        run: ./test.sh --loopback
       - name: Build and verify local Mac app
         run: ./build-mac.sh
       - name: Compile for Apple Watch Simulator

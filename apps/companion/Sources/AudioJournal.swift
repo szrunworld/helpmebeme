@@ -19,7 +19,7 @@ final class AudioJournal: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private var playerPart = 0
     private var playerBase = 0.0
     private var player: AVAudioPlayer?
-    private var journal: Journal?
+    private(set) var journal: Journal?
     #if os(iOS)
     private var inbox: WatchInbox?
     #endif

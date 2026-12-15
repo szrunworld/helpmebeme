@@ -50,7 +50,10 @@ struct ReviewView: View {
             SaveMemory(source: source) { text in
                 guard model.items.contains(where: { $0.id == source.id && ($0.expires ?? .distantFuture) > Date() })
                 else { throw JournalError.unavailable }
-                try model.save(Entry(.memory, title: text, start: source.start))
+                var memory = Entry(.memory, title: text, start: source.start)
+                memory.sourceID = source.id
+                memory.sourceOffset = source.offset
+                try model.save(memory)
                 status = "已留作记忆，可在「记忆」里查看和删除。"
             }
         }
@@ -135,7 +138,7 @@ private struct SaveMemory: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("想留住哪一句？").font(.title2)
             TextEditor(text: $text).frame(height: 110).padding(8).background(Color.white)
-            Text("只单独保存这段文字。删除原声后记忆仍保留，直到你主动删除。不会用于生成回顾。")
+            Text("保存文字和本机来源位置。删除原声后记忆仍保留，直到你主动删除。不会用于生成回顾。")
                 .font(.callout).foregroundStyle(.secondary)
             if !errorText.isEmpty { Text(errorText).foregroundStyle(.red) }
             HStack {

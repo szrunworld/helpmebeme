@@ -56,7 +56,8 @@ private struct Timeline: View {
     @State private var file: SummaryFile?
     @State private var chooseRetention = false
     @State private var privacy = false
-    private enum Section: String, CaseIterable { case timeline = "时间线", review = "回顾", memories = "记忆" }
+    @State private var transfer = false
+    private enum Section: String, CaseIterable { case timeline = "时间线", review = "回顾", recall = "找回", memories = "记忆" }
     @State private var section: Section = .timeline
     @State private var query = ""
     @State private var expanded: Set<UUID> = []
@@ -83,8 +84,11 @@ private struct Timeline: View {
                 }.frame(width: 22, height: 22)
                 Text("HelpMeBe.Me").font(.system(size: 20, design: .serif))
                 Spacer()
+                Button { model.stopPlayer(); model.reload(); transfer = true } label: {
+                    Label("传输", systemImage: "arrow.left.arrow.right").font(.callout)
+                }.disabled(busy || !model.ready || model.transcribing != nil)
                 Button { privacy = true } label: {
-                    Label("仅本机", systemImage: "lock").font(.callout)
+                    Label("隐私", systemImage: "lock").font(.callout)
                 }.disabled(busy)
             }.padding(.horizontal, 22).padding(.vertical, 15)
             Picker("页面", selection: $section) {
@@ -92,12 +96,15 @@ private struct Timeline: View {
             }.pickerStyle(.segmented).labelsHidden().disabled(busy).padding(.horizontal, 20).padding(.bottom, 14)
             if section == .review {
                 ReviewView(model: model)
+            } else if section == .recall {
+                RecallView(model: model)
             } else {
                 if section == .timeline { recorder.padding(.horizontal, 20).padding(.bottom, 12) }
                 timeline
             }
         }
         .onChange(of: section) { _, _ in query = ""; model.stopPlayer(); model.reload() }
+        .sheet(isPresented: $transfer) { TransferView(model: model) }
         .modifier(TimelineActions(model: model, editing: $editing, incoming: $incoming,
                     importing: $importing, audioImport: $audioImport, preview: $preview, file: $file,
                     exporting: $exporting, removing: $removing, eraseText: $eraseText,
@@ -290,11 +297,22 @@ private struct Timeline: View {
                 } label: { Image(systemName: "ellipsis.circle").frame(width: 38, height: 30) }
                 .fixedSize().accessibilityLabel("记录选项")
             }.foregroundStyle(forest).font(.callout)
-            if let watch = item.importedFromWatch {
+            if item.receivedCopy == true {
+                Label(item.importedFromWatch == true ? "附近传输 · 手表录音" : "附近传输 · 本机副本", systemImage: "arrow.left.arrow.right")
+                    .font(.caption).foregroundStyle(forest)
+            } else if let watch = item.importedFromWatch {
                 Label(item.pairedWatch == true ? "配对手表录音" : watch ? "手表录音 · 手动导入" : "录音文件 · 手动导入", systemImage: watch ? "applewatch" : "doc")
                     .font(.caption).foregroundStyle(forest)
             }
             Text(item.title).font(.headline).textSelection(.enabled)
+            if item.kind == .memory && item.sourceOffset != nil {
+                if let source = item.playableSource(in: model.items) {
+                    Button(model.playing == source.id ? "停止" : "回听记忆原声") {
+                        if model.playing == source.id { model.stopPlayer() }
+                        else { model.play(source, at: item.sourceOffset ?? 0) }
+                    }
+                } else { Text("原声已删除或到期，文字仍保留。").font(.caption).foregroundStyle(.secondary) }
+            }
             if !item.feeling.isEmpty { Text("当时的感受 · " + item.feeling).font(.callout) }
             if item.interrupted {
                 Text(item.seconds > 0 ? "录音曾中断，请回听确认" : "录音未完成，无法播放")
@@ -528,7 +546,7 @@ private struct TimelineActions: ViewModifier {
             Button("修改下次录音的保留选择") { retention = "" }
             Button("知道了", role: .cancel) {}
         } message: {
-            Text("没有登录、云端同步或自动监听。转写需主动选择语言，只使用系统的设备端语音识别。感受来自你本人。iPhone 上可主动查看健康记录，读数不写入时间线。随记和确认的记忆保留到你删除。电脑摘要 7 天后清理。过期文件在打开应用或刷新记录时清理。导出摘要是明文文件，请自行保管。")
+            Text("没有登录、云端同步或自动监听。附近传输需主动配对，副本各自保管。转写需主动选择语言，只使用系统的设备端语音识别。感受来自你本人。iPhone 上可主动查看健康记录，读数不写入时间线。随记和确认的记忆保留到你删除。电脑摘要 7 天后清理。过期文件在打开应用或刷新记录时清理。导出摘要是明文文件，请自行保管。")
         }
         .alert("HelpMeBe.Me", isPresented: presented($model.message)) { Button("好") {} }
             message: { Text(model.message ?? "") }

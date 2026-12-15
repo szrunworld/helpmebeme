@@ -1,7 +1,7 @@
 import Foundation
 import AVFoundation
 
-// Uses only temporary files and a generated tone. No device, network or microphone access.
+// Synthetic fixtures only. --extended also exercises TLS over loopback without Bonjour.
 @main
 struct JournalTests {
     static func check(_ value: @autoclosure () throws -> Bool, _ label: String) throws {
@@ -27,6 +27,8 @@ struct JournalTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try Journal(root: root)
         try testReview(store)
+        try testRecall()
+        try await testTransfer(store, loopback: CommandLine.arguments.contains("--extended") || CommandLine.arguments.contains("--loopback"))
         try testWatch(store)
         try testVoiceImport(store)
         try testParts(store)

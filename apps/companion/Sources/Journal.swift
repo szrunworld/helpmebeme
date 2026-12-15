@@ -15,6 +15,9 @@ struct Entry: Codable, Identifiable, Equatable {
     var importedFromWatch: Bool?
     var endedAt: Date?
     var pairedWatch: Bool?
+    var receivedCopy: Bool?
+    var sourceID: UUID?
+    var sourceOffset: Double?
     var interrupted = false
     var expires: Date?
     struct CheckIn: Codable, Equatable {
