@@ -5,7 +5,7 @@ struct WeeklyView: View {
     let ending: Date
     let openDay: (Date) -> Void
     @State private var selected: Date?
-    private let accent = Color(red: 0.23, green: 0.36, blue: 0.32)
+    private let accent = CompanionStyle.forest
     private let cn = Locale(identifier: "zh_CN")
 
     var body: some View {

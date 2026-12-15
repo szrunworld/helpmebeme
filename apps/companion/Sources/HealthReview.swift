@@ -222,4 +222,65 @@ private struct WeeklySleepSheet: View {
         }
     }
 }
+
+struct SleepLane: View {
+    let trace: DayTrace
+    @State private var confirming = false
+    @State private var loading = false
+    @State private var samples: [DateInterval]?
+    @State private var failed = false
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        if HKHealthStore.isHealthDataAvailable() {
+            VStack(alignment: .leading, spacing: 0) {
+                if loading {
+                    ProgressView("正在读取当天睡眠…").controlSize(.small)
+                } else if let samples {
+                    let segments = trace.sleepSegments(samples)
+                    let duration = segments.reduce(0.0) { $0 + $1.duration }
+                    Button { clear() } label: {
+                        HStack(spacing: 8) {
+                            Label("睡眠", systemImage: "moon.fill").frame(width: 58, alignment: .leading)
+                            TraceStrip(trace: trace, segments: segments, color: CompanionStyle.lavender)
+                            Text(segments.isEmpty ? "无样本" : reviewDuration(duration))
+                                .frame(width: 62, alignment: .trailing).lineLimit(1).minimumScaleFactor(0.7)
+                        }.font(.caption).foregroundStyle(CompanionStyle.lavender)
+                    }.accessibilityHint("轻点隐藏")
+                } else {
+                    Button { confirming = true } label: {
+                        Label(failed ? "暂时无法读取，重试" : "查看当天睡眠", systemImage: "moon")
+                    }.font(.caption)
+                }
+            }
+            .alert("在健康回看中对照当天睡眠？", isPresented: $confirming) {
+                Button("授权并查看") { loading = true }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("只读 Apple 健康中当天已有的睡眠样本。无样本不能判断是否清醒。轻点睡眠行隐藏，离开页面后清除。不保存、传输或用于 AI 回顾。")
+            }
+            .task(id: loading) {
+                guard loading else { return }
+                do {
+                    let window = DateInterval(start: trace.day.start, end: min(trace.day.end, trace.now))
+                    let ranges = try await HealthReader().readNights([window])
+                    try Task.checkCancellation()
+                    samples = ranges
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    failed = true
+                }
+                loading = false
+            }
+            .onChange(of: phase) { _, new in if new == .background { clear() } }
+            .onDisappear { clear() }
+        }
+    }
+
+    private func clear() {
+        loading = false
+        failed = false
+        samples = nil
+    }
+}
 #endif

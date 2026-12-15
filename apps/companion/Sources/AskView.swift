@@ -28,7 +28,7 @@ private struct AskView: View {
     @State private var status = ""
     @FocusState private var focused: Bool
     @Environment(\.scenePhase) private var phase
-    private let tint = Color(red: 0.23, green: 0.36, blue: 0.32)
+    private let tint = CompanionStyle.forest
 
     private struct Request: Equatable {
         let text: String
@@ -165,7 +165,7 @@ private struct AnswerGroup: View {
     let group: MemoryAnswer.Group
     let edit: (Entry) -> Void
     @State private var count = 3
-    private let tint = Color(red: 0.23, green: 0.36, blue: 0.32)
+    private let tint = CompanionStyle.forest
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

@@ -12,7 +12,7 @@ struct ReviewView: View {
     @State private var job: Task<Void, Never>?
     @State private var generation = UUID()
     @Environment(\.scenePhase) private var phase
-    private let accent = Color(red: 0.23, green: 0.36, blue: 0.32)
+    private let accent = CompanionStyle.forest
 
     var body: some View {
         let review = DayReview(items: model.items, date: day)

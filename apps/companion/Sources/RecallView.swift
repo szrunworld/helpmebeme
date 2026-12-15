@@ -8,7 +8,7 @@ struct RecallView: View {
     @State private var hits: [RecallQuery.Hit] = []
     @State private var summary: StateWeek?
     @State private var searching = false
-    private let accent = Color(red: 0.23, green: 0.36, blue: 0.32)
+    private let accent = CompanionStyle.forest
 
     var body: some View {
         let request = RecallQuery(query)

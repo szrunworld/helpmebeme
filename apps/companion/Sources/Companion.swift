@@ -1,9 +1,9 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-private let forest = Color(red: 0.23, green: 0.36, blue: 0.32)
-private let paper = Color(red: 0.98, green: 0.973, blue: 0.952)
-private let ink = Color(red: 0.15, green: 0.15, blue: 0.13)
+private let forest = CompanionStyle.forest
+private let paper = CompanionStyle.paper
+private let ink = CompanionStyle.ink
 
 private func clock(_ seconds: Double) -> String {
     String(format: "%02d:%02d", Int(seconds) / 60, Int(seconds) % 60)
@@ -57,8 +57,9 @@ private struct Timeline: View {
     @State private var exporting = false
     @State private var file: SummaryFile?
     @State private var chooseRetention = false
-    @State private var privacy = false
-    @State private var transfer = false
+    @State private var center: CenterPage?
+    @State private var browsingDate: Date?
+    @State private var archive = false
     private enum Section: String, CaseIterable { case timeline = "时间线", review = "回顾", recall = "找回", memories = "记忆" }
     @State private var section: Section = .timeline
     @State private var memoryFilter = MemoryListFilter.all
@@ -88,12 +89,12 @@ private struct Timeline: View {
                         .rotationEffect(.degrees(-64))
                     Circle().fill(forest).frame(width: 4, height: 4).offset(x: 8, y: -7)
                 }.frame(width: 22, height: 22)
-                Text("HelpMeBe.Me").font(.system(size: 20, design: .serif))
+                Text("HelpMeBe.Me").font(.system(size: 20, design: .serif)).lineLimit(1).minimumScaleFactor(0.68)
                 Spacer()
-                Button { model.stopPlayer(); model.reload(); transfer = true } label: {
-                    Label("传输", systemImage: "arrow.left.arrow.right").font(.callout)
-                }.disabled(busy || !model.ready || model.transcribing != nil)
-                Button { privacy = true } label: {
+                Button { openCenter(.devices) } label: {
+                    Label("设备", systemImage: "laptopcomputer.and.iphone").font(.callout)
+                }.disabled(busy)
+                Button { openCenter(.privacy) } label: {
                     Label("隐私", systemImage: "lock").font(.callout)
                 }.disabled(busy)
             }.padding(.horizontal, 22).padding(.vertical, 15)
@@ -106,61 +107,104 @@ private struct Timeline: View {
                 }.font(.callout).foregroundStyle(forest).padding(.horizontal, 22).padding(.bottom, 10)
             }
             #endif
-            Picker("页面", selection: $section) {
-                ForEach(Section.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-            }.pickerStyle(.segmented).labelsHidden().disabled(busy).padding(.horizontal, 20).padding(.bottom, 14)
+            HStack(spacing: 4) {
+                ForEach(Section.allCases, id: \.self) { page in
+                    Button {
+                        if page == .timeline && section == page { showToday() }
+                        section = page
+                    } label: {
+                        Text(page.rawValue).font(.callout.weight(section == page ? .semibold : .regular))
+                            .frame(maxWidth: .infinity, minHeight: 36)
+                            .foregroundStyle(section == page ? forest : CompanionStyle.muted)
+                            .background(section == page ? Color.white : .clear, in: Capsule())
+                            .contentShape(Capsule())
+                    }.buttonStyle(.plain).accessibilityAddTraits(section == page ? .isSelected : [])
+                }
+            }.padding(4).background(forest.opacity(0.07), in: Capsule()).disabled(busy)
+                .padding(.horizontal, CompanionStyle.inset).padding(.bottom, 14)
             if section == .review {
                 ReviewView(model: model)
             } else if section == .recall {
                 FindView(model: model)
+            } else if section == .timeline && !archive {
+                if busy { recorder.padding(.horizontal, 20).padding(.bottom, 12) }
+                TodayView(model: model, date: $browsingDate, record: {
+                    if retention.isEmpty { chooseRetention = true } else { begin(retention) }
+                }, note: { date in
+                    editing = Entry(.note, title: "", start: date)
+                }, archive: {
+                    model.stopPlayer()
+                    model.reload()
+                    archive = true
+                }, devices: { openCenter(.devices) }, privacy: { openCenter(.privacy) },
+                   detail: { row($0) }, actions: { addActions })
             } else {
-                if section == .timeline { recorder.padding(.horizontal, 20).padding(.bottom, 12) }
                 timeline
             }
         }
-        .onChange(of: section) { _, _ in query = ""; memoryFilter = .all; model.stopPlayer(); model.reload() }
+        .onChange(of: section) { _, _ in query = ""; archive = false; memoryFilter = .all; model.stopPlayer(); model.reload() }
         #if os(macOS)
         .sheet(isPresented: $choosingApps) {
             ActivitySetup { apps, minutes in activity.start(apps, minutes: minutes, model: model) }
         }
         .onDisappear { activity.stop() }
         #endif
-        .sheet(isPresented: $transfer) { TransferView(model: model) }
+        .sheet(item: $center) { page in DeviceCenter(model: model, page: page) }
         .modifier(TimelineActions(model: model, editing: $editing, incoming: $incoming,
                     importing: $importing, audioImport: $audioImport, preview: $preview, file: $file,
                     exporting: $exporting, removing: $removing, eraseText: $eraseText,
-                    chooseRetention: $chooseRetention, privacy: $privacy, query: $query,
+                    chooseRetention: $chooseRetention, browsingDate: $browsingDate, query: $query,
                     retention: $retention, begin: begin))
+    }
+
+    private func openCenter(_ page: CenterPage) {
+        model.stopPlayer()
+        model.reload()
+        center = page
+    }
+
+    private func showToday() {
+        query = ""
+        archive = false
+        browsingDate = nil
+        model.stopPlayer()
+        model.reload()
+    }
+
+    @ViewBuilder private var addActions: some View {
+        #if os(macOS)
+        if section == .timeline && activity.deadline == nil {
+            Button { choosingApps = true } label: { Label("记录应用", systemImage: "macwindow") }
+                .disabled(busy || !model.ready)
+        }
+        #endif
+        Menu {
+            Button("导入手表或手机录音") { audioImport = true; importing = true }
+            #if os(macOS)
+            Button("添加电脑活动摘要") {
+                editing = Entry(.desktop, title: "", start: Date().addingTimeInterval(-1800), temporary: true)
+            }
+            #endif
+            Button("导入 Mac 摘要") { audioImport = false; importing = true }
+        } label: { Label("添加记录", systemImage: "plus.circle") }
+        .fixedSize().disabled(busy || !model.ready)
     }
 
     private var timeline: some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        Text(section == .memories ? "我选择留下的" : "时间线").font(.title3.bold())
+                        Text(section == .memories ? "我选择留下的" : "全部记录").font(.title3.bold())
                         Spacer()
-                        #if os(macOS)
-                        if section == .timeline && activity.deadline == nil {
-                            Button { choosingApps = true } label: { Label("记录应用", systemImage: "macwindow") }
-                                .disabled(busy || !model.ready)
-                        }
-                        #endif
                         if section == .memories {
                             Button {
                                 memoryFilter = .all
                                 editing = Entry(.memory, title: "")
                             } label: { Label("写记忆", systemImage: "plus.circle") }.disabled(!model.ready)
                         }
-                        if section == .timeline { Menu {
-                            Button("导入手表或手机录音") { audioImport = true; importing = true }
-                            #if os(macOS)
-                            Button("添加电脑活动摘要") {
-                                editing = Entry(.desktop, title: "", start: Date().addingTimeInterval(-1800), temporary: true)
-                            }
-                            #endif
-                            Button("导入 Mac 摘要") { audioImport = false; importing = true }
-                        } label: { Label("添加记录", systemImage: "plus.circle") }
-                        .fixedSize().disabled(busy || !model.ready) }
+                        if section == .timeline {
+                            Button { showToday() } label: { Label("回到今天", systemImage: "calendar") }
+                        }
                     }
                     if section == .memories {
                         Picker("分类", selection: $memoryFilter) {
@@ -232,23 +276,6 @@ private struct Timeline: View {
             } else if model.pending {
                 ProgressView("等待麦克风授权")
                 Button("取消") { model.cancelRequest() }
-            } else {
-                Text("此刻，想记下什么？").font(.system(size: 23, design: .serif))
-                HStack(spacing: 20) {
-                    Button {
-                        if retention.isEmpty { chooseRetention = true } else { begin(retention) }
-                    } label: {
-                        Label("开始录音", systemImage: "mic.fill")
-                            .padding(.horizontal, 15).frame(minHeight: 46).background(forest, in: Capsule())
-                            .foregroundStyle(.white)
-                    }
-                    Button { editing = Entry(.note, title: "") } label: {
-                        Label("写一句", systemImage: "square.and.pencil")
-                    }
-                }.disabled(!model.ready)
-                Text(retention.isEmpty ? "首次录音时选择原声保留时间" :
-                    (retention == "week" ? "原声保留 7 天" : "原声保留到你删除") + " · 请在前台录音")
-                    .font(.caption).foregroundStyle(.secondary)
             }
         }.frame(maxWidth: .infinity).padding(20)
             .background(Color(red: 0.91, green: 0.94, blue: 0.92), in: RoundedRectangle(cornerRadius: 22))
@@ -532,7 +559,7 @@ private struct TimelineActions: ViewModifier {
     @Binding var removing: Entry?
     @Binding var eraseText: Entry?
     @Binding var chooseRetention: Bool
-    @Binding var privacy: Bool
+    @Binding var browsingDate: Date?
     @Binding var query: String
     @Binding var retention: String
     let begin: (String) -> Void
@@ -550,6 +577,7 @@ private struct TimelineActions: ViewModifier {
             } else {
                 EditItem(item: item, existing: existing) { updated, existing in
                     try model.save(updated, edit: existing)
+                    if !existing { reveal(updated.start) }
                     query = ""
                 }
             }
@@ -557,7 +585,7 @@ private struct TimelineActions: ViewModifier {
         .sheet(item: $incoming) { pending in
             ImportVoiceSheet(pending: pending) { file, title, start, watch, temporary in
                 try model.importVoice(file, title: title, start: start, watch: watch, temporary: temporary)
-                query = ""
+                reveal(start)
             }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: audioImport ? [.mpeg4Audio] : [.json]) { result in
@@ -577,7 +605,7 @@ private struct TimelineActions: ViewModifier {
         }
         .alert("导入这条电脑活动？", isPresented: presented($preview), presenting: preview) { item in
             Button("导入") {
-                do { try model.save(item); query = "" } catch { model.message = error.localizedDescription }
+                do { try model.save(item); reveal(item.start) } catch { model.message = error.localizedDescription }
             }
             Button("取消", role: .cancel) {}
         } message: { item in Text("\(item.title)\n\(item.start.formatted()) · \(item.categoryName) · \(reviewDuration(item.seconds))\n自发生时起保留 7 天。") }
@@ -599,14 +627,13 @@ private struct TimelineActions: ViewModifier {
         } message: {
             Text("选择后开始录音。只在本机保存，不上传。请先征得在场者同意。可在每段录音里单独修改。")
         }
-        .alert("你的本机记录", isPresented: $privacy) {
-            Button("修改下次录音的保留选择") { retention = "" }
-            Button("知道了", role: .cancel) {}
-        } message: {
-            Text("没有登录、云端同步或自动录音。Mac 仅在你主动开启后记录所选应用的前台时段。附近传输需主动配对，副本各自保管。转写需主动选择语言，只使用系统的设备端语音识别。感受来自你本人。iPhone 上可主动查看健康记录，读数不写入时间线。随记和确认的记忆保留到你删除。电脑摘要 7 天后清理。过期文件在打开应用或刷新记录时清理。导出摘要是明文文件，请自行保管。")
-        }
         .alert("HelpMeBe.Me", isPresented: presented($model.message)) { Button("好") {} }
             message: { Text(model.message ?? "") }
+    }
+
+    private func reveal(_ start: Date) {
+        browsingDate = Calendar.current.isDateInToday(start) ? nil : Calendar.current.startOfDay(for: start)
+        query = ""
     }
 
     private func presented<T>(_ value: Binding<T?>) -> Binding<Bool> {
