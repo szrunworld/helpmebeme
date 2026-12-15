@@ -22,6 +22,11 @@ jobs:
         run: ./test.sh
       - name: Build and verify local Mac app
         run: ./build-mac.sh
+      - name: Compile for Apple Watch Simulator
+        run: |
+          xcodebuild -project HelpMeBeMe.xcodeproj -scheme HelpMeBeMeWatch \
+            -destination 'generic/platform=watchOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build
       - name: Compile for iPhone Simulator
         run: |
           xcodebuild -project HelpMeBeMe.xcodeproj -scheme HelpMeBeMe \

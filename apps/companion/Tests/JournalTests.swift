@@ -26,6 +26,8 @@ struct JournalTests {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try Journal(root: root)
+        try testReview(store)
+        try testWatch(store)
         try testVoiceImport(store)
         try testParts(store)
         try await testSpeech(store)

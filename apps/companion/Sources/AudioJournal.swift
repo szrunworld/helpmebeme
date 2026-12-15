@@ -20,6 +20,9 @@ final class AudioJournal: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private var playerBase = 0.0
     private var player: AVAudioPlayer?
     private var journal: Journal?
+    #if os(iOS)
+    private var inbox: WatchInbox?
+    #endif
     private var ticker: Task<Void, Never>?
     private var authorization: UUID?
     var ready: Bool { journal != nil }
@@ -39,6 +42,11 @@ final class AudioJournal: NSObject, ObservableObject, AVAudioPlayerDelegate {
             reload()
         } catch { message = error.localizedDescription }
         #if os(iOS)
+        inbox = WatchInbox { [weak self] packet, bytes in
+            guard let self, let journal = self.journal else { throw JournalError.unavailable }
+            _ = try journal.receiveWatch(packet, bytes: bytes)
+            self.reload()
+        }
         NotificationCenter.default.addObserver(self, selector: #selector(interruption(_:)),
             name: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance())
         #endif
@@ -155,7 +163,8 @@ final class AudioJournal: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func finish(interrupted: Bool = false) {
-        guard let entry = draft, let journal else { return }
+        guard var entry = draft, let journal else { return }
+        entry.endedAt = Date()
         ticker?.cancel()
         recorder?.stop()
         let failed = recorder?.writer.status.failed ?? false

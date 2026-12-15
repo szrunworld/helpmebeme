@@ -24,6 +24,10 @@ private struct SummaryFile: FileDocument {
 
 @main
 struct Companion: App {
+    #if os(iOS)
+    // Register WatchConnectivity at application startup, including background launches.
+    private let journal = AudioJournal()
+    #endif
     var body: some Scene {
         #if os(macOS)
         Window("HelpMeBe.Me", id: "timeline") {
@@ -31,14 +35,17 @@ struct Companion: App {
         }
         .defaultSize(width: 530, height: 790)
         #else
-        WindowGroup { Timeline() }
+        WindowGroup { Timeline(model: journal) }
         #endif
     }
 }
 
 private struct Timeline: View {
+    #if os(iOS)
+    @ObservedObject var model: AudioJournal
+    #else
     @StateObject private var model = AudioJournal()
-    @Environment(\.scenePhase) private var scenePhase
+    #endif
     @State private var editing: Entry?
     @State private var removing: Entry?
     @State private var preview: Entry?
@@ -49,13 +56,15 @@ private struct Timeline: View {
     @State private var file: SummaryFile?
     @State private var chooseRetention = false
     @State private var privacy = false
+    private enum Section: String, CaseIterable { case timeline = "时间线", review = "回顾", memories = "记忆" }
+    @State private var section: Section = .timeline
     @State private var query = ""
     @State private var expanded: Set<UUID> = []
     @State private var eraseText: Entry?
     @AppStorage("voiceRetention") private var retention = ""
     private var busy: Bool { model.draft != nil || model.pending }
     private var filtered: [Entry] {
-        model.items.filter { item in
+        model.items.filter { ($0.kind == .memory) == (section == .memories) }.filter { item in
             query.isEmpty || item.title.localizedCaseInsensitiveContains(query)
                 || item.feeling.localizedCaseInsensitiveContains(query)
                 || item.transcript?.lines.contains { $0.text.localizedCaseInsensitiveContains(query) } == true
@@ -78,13 +87,31 @@ private struct Timeline: View {
                     Label("仅本机", systemImage: "lock").font(.callout)
                 }.disabled(busy)
             }.padding(.horizontal, 22).padding(.vertical, 15)
-            recorder.padding(.horizontal, 20).padding(.bottom, 12)
+            Picker("页面", selection: $section) {
+                ForEach(Section.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }.pickerStyle(.segmented).labelsHidden().disabled(busy).padding(.horizontal, 20).padding(.bottom, 14)
+            if section == .review {
+                ReviewView(model: model)
+            } else {
+                if section == .timeline { recorder.padding(.horizontal, 20).padding(.bottom, 12) }
+                timeline
+            }
+        }
+        .onChange(of: section) { _, _ in query = ""; model.stopPlayer(); model.reload() }
+        .modifier(TimelineActions(model: model, editing: $editing, incoming: $incoming,
+                    importing: $importing, audioImport: $audioImport, preview: $preview, file: $file,
+                    exporting: $exporting, removing: $removing, eraseText: $eraseText,
+                    chooseRetention: $chooseRetention, privacy: $privacy, query: $query,
+                    retention: $retention, begin: begin))
+    }
+
+    private var timeline: some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        Text("时间线").font(.title3.bold())
+                        Text(section == .memories ? "我选择留下的" : "时间线").font(.title3.bold())
                         Spacer()
-                        Menu {
+                        if section == .timeline { Menu {
                             Button("导入手表或手机录音") { audioImport = true; importing = true }
                             #if os(macOS)
                             Button("添加电脑活动摘要") {
@@ -93,18 +120,18 @@ private struct Timeline: View {
                             #endif
                             Button("导入 Mac 摘要") { audioImport = false; importing = true }
                         } label: { Label("添加记录", systemImage: "plus.circle") }
-                        .fixedSize().disabled(busy || !model.ready)
+                        .fixedSize().disabled(busy || !model.ready) }
                     }
                     if !model.items.isEmpty {
-                        TextField("搜索标题、感受和转写文字", text: $query)
+                        TextField(section == .memories ? "搜索记忆" : "搜索标题、感受和转写文字", text: $query)
                             .textFieldStyle(.roundedBorder)
                     }
                     if filtered.isEmpty {
                         VStack(spacing: 10) {
                             Image(systemName: "leaf").font(.title2).foregroundStyle(forest)
-                            Text(query.isEmpty ? "时间线还是空的" : "没有匹配的记录")
+                            Text(query.isEmpty ? (section == .memories ? "还没有确认的记忆" : "时间线还是空的") : "没有匹配的记录")
                                 .font(.headline)
-                            Text(query.isEmpty ? "录音、随记和导入的电脑活动\n会按发生时间排列在这里。" : "试试另一个关键词。")
+                            Text(query.isEmpty ? (section == .memories ? "在「回顾」里选择一句话，确认后会保留在这里。" : "录音、随记和导入的电脑活动\n会按发生时间排列在这里。") : "试试另一个关键词。")
                                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         }.frame(maxWidth: .infinity).padding(.vertical, 35)
                     }
@@ -116,71 +143,6 @@ private struct Timeline: View {
                     }
                 }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
             }
-        }
-        .background(paper).foregroundStyle(ink).tint(forest).preferredColorScheme(.light)
-        .buttonStyle(.borderless)
-        .onChange(of: scenePhase) { _, phase in model.sceneChanged(phase) }
-        .onDisappear { model.cancelRequest(); model.cancelSpeech(); model.finish(interrupted: true); model.stopPlayer() }
-        .sheet(item: $editing) { item in
-            EditItem(item: item, existing: model.items.contains(where: { $0.id == item.id })) { updated, existing in
-                try model.save(updated, edit: existing)
-                query = ""
-            }
-        }
-        .sheet(item: $incoming) { pending in
-            ImportVoiceSheet(pending: pending) { file, title, start, watch, temporary in
-                try model.importVoice(file, title: title, start: start, watch: watch, temporary: temporary)
-                query = ""
-            }
-        }
-        .fileImporter(isPresented: $importing, allowedContentTypes: audioImport ? [.mpeg4Audio] : [.json]) { result in
-            do {
-                let url = try result.get()
-                if audioImport { incoming = PendingVoice(url: url); return }
-                let scoped = url.startAccessingSecurityScopedResource()
-                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                let handle = try FileHandle(forReadingFrom: url)
-                defer { try? handle.close() }
-                preview = try DesktopSummary.decode(handle.read(upToCount: 16385) ?? Data())
-            } catch { model.message = error.localizedDescription }
-        }
-        .fileExporter(isPresented: $exporting, document: file, contentType: .json, defaultFilename: "HelpMeBe-Activity") { result in
-            if case .failure(let error) = result { model.message = error.localizedDescription }
-            file = nil
-        }
-        .alert("导入这条电脑活动？", isPresented: presented($preview), presenting: preview) { item in
-            Button("导入") {
-                do { try model.save(item); query = "" } catch { model.message = error.localizedDescription }
-            }
-            Button("取消", role: .cancel) {}
-        } message: { item in Text("\(item.title)\n\(item.start.formatted()) · \(Int(item.seconds / 60)) 分钟\n自发生时起保留 7 天。") }
-        .alert("删除转写文字？", isPresented: presented($eraseText), presenting: eraseText) { item in
-            Button("删除转写", role: .destructive) { model.clearTranscript(item.id) }
-            Button("取消", role: .cancel) {}
-        } message: { _ in Text("保留录音和标记，可以重新选择语言转写。") }
-        .alert("删除这条记录？", isPresented: presented($removing), presenting: removing) { item in
-            Button("删除", role: .destructive) { model.remove(item) }
-            Button("取消", role: .cancel) {}
-        } message: { _ in Text("本机记录、原声、转写和备注将一并删除，无法恢复。外部原文件和已导出的副本不受影响。") }
-        .alert("录音保留多久？", isPresented: $chooseRetention) {
-            Button("保留到我删除") { begin("keep") }
-            Button("7 天后清除") { begin("week") }
-            Button("取消", role: .cancel) {}
-        } message: {
-            Text("选择后开始录音。只在本机保存，不上传。请先征得在场者同意。可在每段录音里单独修改。")
-        }
-        .alert("你的本机记录", isPresented: $privacy) {
-            Button("修改下次录音的保留选择") { retention = "" }
-            Button("知道了", role: .cancel) {}
-        } message: {
-            Text("没有登录、云端同步或自动监听。转写需主动选择语言，只使用系统的设备端语音识别。感受来自你本人，不读取健康数据。文字随记保留到你删除。电脑摘要 7 天后清理。过期文件在打开应用或刷新记录时清理。导出摘要是明文文件，请自行保管。")
-        }
-        .alert("HelpMeBe.Me", isPresented: presented($model.message)) { Button("好") {} }
-            message: { Text(model.message ?? "") }
-    }
-
-    private func presented<T>(_ value: Binding<T?>) -> Binding<Bool> {
-        Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
     }
 
     private func begin(_ policy: String) {
@@ -310,11 +272,11 @@ private struct Timeline: View {
                 let voice = item.kind == .voice
                 Image(systemName: voice ? "waveform" : item.kind == .desktop ? "laptopcomputer" : "pencil")
                 Text(item.start.formatted(date: .omitted, time: .shortened)).monospacedDigit()
-                Text(voice ? clock(item.seconds) : item.kind == .desktop ? "电脑 · \(Int(item.seconds / 60)) 分钟" : "随记")
+                Text(voice ? clock(item.seconds) : item.kind == .desktop ? "电脑 · \(Int(item.seconds / 60)) 分钟" : item.kind == .memory ? "记忆" : "随记")
                 Spacer()
                 Menu {
                     if item.kind != .desktop {
-                        Button("编辑记录和感受") { editing = item }.disabled(model.transcribing == item.id)
+                        Button(item.kind == .memory ? "编辑记忆" : "编辑记录和感受") { editing = item }.disabled(model.transcribing == item.id)
                         if item.transcript != nil {
                             Button("删除转写文字", role: .destructive) { eraseText = item }
                         }
@@ -329,7 +291,7 @@ private struct Timeline: View {
                 .fixedSize().accessibilityLabel("记录选项")
             }.foregroundStyle(forest).font(.callout)
             if let watch = item.importedFromWatch {
-                Label(watch ? "手表录音 · 手动导入" : "录音文件 · 手动导入", systemImage: watch ? "applewatch" : "doc")
+                Label(item.pairedWatch == true ? "配对手表录音" : watch ? "手表录音 · 手动导入" : "录音文件 · 手动导入", systemImage: watch ? "applewatch" : "doc")
                     .font(.caption).foregroundStyle(forest)
             }
             Text(item.title).font(.headline).textSelection(.enabled)
@@ -354,6 +316,9 @@ private struct Timeline: View {
                         Button("补记感受") { editing = item }.disabled(model.transcribing == item.id)
                     }
                 }.frame(minHeight: 34)
+                #if os(iOS)
+                HealthButton(item: item)
+                #endif
                 transcriptControls(item)
                 if !item.checkIns.isEmpty {
                     Text("我的感受 · 点击回听").font(.caption).foregroundStyle(.secondary)
@@ -394,7 +359,7 @@ private struct EditItem: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(item.kind == .desktop ? "一段电脑活动" : "记下这一刻").font(.title2)
+            Text(item.kind == .desktop ? "一段电脑活动" : item.kind == .memory ? "编辑记忆" : "记下这一刻").font(.title2)
             TextField(item.kind == .voice ? "给录音起个名字" : "发生了什么？", text: $item.title, axis: .vertical)
                 .lineLimit(2...5).textFieldStyle(.roundedBorder)
             if item.kind == .desktop {
@@ -402,7 +367,7 @@ private struct EditItem: View {
                 DatePicker("结束", selection: $end, in: ...Date())
                 Text("只写愿意分享的摘要，最多 120 字。七天后清除。").font(.caption)
             } else {
-                TextField("当时感觉怎么样？（选填）", text: $item.feeling).textFieldStyle(.roundedBorder)
+                if item.kind != .memory { TextField("当时感觉怎么样？（选填）", text: $item.feeling).textFieldStyle(.roundedBorder) }
                 if item.kind == .voice {
                     Toggle("保留到我删除", isOn: Binding(get: { item.expires == nil }, set: {
                         item.expires = $0 ? nil : Date().addingTimeInterval(7 * 86400)
@@ -481,4 +446,96 @@ private struct ImportVoiceSheet: View {
             catch { issue = error.localizedDescription }
         }
     }
+}
+
+
+private struct TimelineActions: ViewModifier {
+    @ObservedObject var model: AudioJournal
+    @Environment(\.scenePhase) private var scenePhase
+    @Binding var editing: Entry?
+    @Binding var incoming: PendingVoice?
+    @Binding var importing: Bool
+    @Binding var audioImport: Bool
+    @Binding var preview: Entry?
+    @Binding var file: SummaryFile?
+    @Binding var exporting: Bool
+    @Binding var removing: Entry?
+    @Binding var eraseText: Entry?
+    @Binding var chooseRetention: Bool
+    @Binding var privacy: Bool
+    @Binding var query: String
+    @Binding var retention: String
+    let begin: (String) -> Void
+
+    func body(content: Content) -> some View {
+        content
+        .background(paper).foregroundStyle(ink).tint(forest).preferredColorScheme(.light)
+        .buttonStyle(.borderless)
+        .onChange(of: scenePhase) { _, phase in model.sceneChanged(phase) }
+        .onDisappear { model.cancelRequest(); model.cancelSpeech(); model.finish(interrupted: true); model.stopPlayer() }
+        .sheet(item: $editing) { item in
+            EditItem(item: item, existing: model.items.contains(where: { $0.id == item.id })) { updated, existing in
+                try model.save(updated, edit: existing)
+                query = ""
+            }
+        }
+        .sheet(item: $incoming) { pending in
+            ImportVoiceSheet(pending: pending) { file, title, start, watch, temporary in
+                try model.importVoice(file, title: title, start: start, watch: watch, temporary: temporary)
+                query = ""
+            }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: audioImport ? [.mpeg4Audio] : [.json]) { result in
+            do {
+                let url = try result.get()
+                if audioImport { incoming = PendingVoice(url: url); return }
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                let handle = try FileHandle(forReadingFrom: url)
+                defer { try? handle.close() }
+                preview = try DesktopSummary.decode(handle.read(upToCount: 16385) ?? Data())
+            } catch { model.message = error.localizedDescription }
+        }
+        .fileExporter(isPresented: $exporting, document: file, contentType: .json, defaultFilename: "HelpMeBe-Activity") { result in
+            if case .failure(let error) = result { model.message = error.localizedDescription }
+            file = nil
+        }
+        .alert("导入这条电脑活动？", isPresented: presented($preview), presenting: preview) { item in
+            Button("导入") {
+                do { try model.save(item); query = "" } catch { model.message = error.localizedDescription }
+            }
+            Button("取消", role: .cancel) {}
+        } message: { item in Text("\(item.title)\n\(item.start.formatted()) · \(Int(item.seconds / 60)) 分钟\n自发生时起保留 7 天。") }
+        .alert("删除转写文字？", isPresented: presented($eraseText), presenting: eraseText) { item in
+            Button("删除转写", role: .destructive) { model.clearTranscript(item.id) }
+            Button("取消", role: .cancel) {}
+        } message: { _ in Text("保留录音和标记，可以重新选择语言转写。") }
+        .alert("删除这条记录？", isPresented: presented($removing), presenting: removing) { item in
+            Button("删除", role: .destructive) { model.remove(item) }
+            Button("取消", role: .cancel) {}
+        } message: { entry in
+            Text(entry.kind == .memory ? "这条记忆将从本机删除，原始记录不受影响。" :
+                 "本机记录、原声、转写和备注将一并删除，无法恢复。独立保存的记忆、手表副本和外部文件不受影响。")
+        }
+        .alert("录音保留多久？", isPresented: $chooseRetention) {
+            Button("保留到我删除") { begin("keep") }
+            Button("7 天后清除") { begin("week") }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("选择后开始录音。只在本机保存，不上传。请先征得在场者同意。可在每段录音里单独修改。")
+        }
+        .alert("你的本机记录", isPresented: $privacy) {
+            Button("修改下次录音的保留选择") { retention = "" }
+            Button("知道了", role: .cancel) {}
+        } message: {
+            Text("没有登录、云端同步或自动监听。转写需主动选择语言，只使用系统的设备端语音识别。感受来自你本人。iPhone 上可主动查看健康记录，读数不写入时间线。随记和确认的记忆保留到你删除。电脑摘要 7 天后清理。过期文件在打开应用或刷新记录时清理。导出摘要是明文文件，请自行保管。")
+        }
+        .alert("HelpMeBe.Me", isPresented: presented($model.message)) { Button("好") {} }
+            message: { Text(model.message ?? "") }
+    }
+
+    private func presented<T>(_ value: Binding<T?>) -> Binding<Bool> {
+        Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
+    }
+
 }

@@ -7,27 +7,74 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		09B9EB5CC2018902F7516D12 /* WatchInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E756EC178EAA7B4568FEF6D /* WatchInbox.swift */; };
+		12071B1C7510E7B30822EDBA /* HealthReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A53CF17BA4C8A6DAB45B9E38 /* HealthReview.swift */; };
+		2AE11EF2975C1AE26C7E03B7 /* WatchPacket.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6DD9BB84923E132E33BFD64 /* WatchPacket.swift */; };
+		2F4F32D6B3B744BE89FB4899 /* AudioParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4714B14FF254A3F953E12E2 /* AudioParts.swift */; };
 		316F61E53EC13E72529F7DC7 /* AudioJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFA9AFA9D3596A3A782677B1 /* AudioJournal.swift */; };
+		68450833A11C422BBD4A9172 /* Transcript.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38F38A55B1F640F0B778B6A6 /* Transcript.swift */; };
+		6C463494D680853EF8CF5CEB /* ReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC007A0EC63AFFC83CE61A7E /* ReviewView.swift */; };
+		810F4438D1E9F379CB4A6250 /* HelpMeBeMeWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = DF093A513ABC75573D89593C /* HelpMeBeMeWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A1E67BF69A2E41549DDAA324 /* LocalSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1A1F957C22245ADAE85C2B4 /* LocalSpeech.swift */; };
+		A5FE44DA6BD496F8A3E17684 /* DayReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE9CCB82E1257621A3CF0EDC /* DayReview.swift */; };
 		AB596051CF3C33333209A187 /* Companion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6415D04D1EB3CB77ACABCFFB /* Companion.swift */; };
 		BCEFF12E68A23FCABAEC7FC5 /* Journal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34443E02327518CA90FCAD8C /* Journal.swift */; };
-		A1E67BF69A2E41549DDAA324 /* LocalSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1A1F957C22245ADAE85C2B4 /* LocalSpeech.swift */; };
+		BD2170004387F969087E7E73 /* WatchPacket.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6DD9BB84923E132E33BFD64 /* WatchPacket.swift */; };
 		CC21559644F04F248D0782C9 /* VoiceImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B452A3906F4344849E7DAB1A /* VoiceImport.swift */; };
-		68450833A11C422BBD4A9172 /* Transcript.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38F38A55B1F640F0B778B6A6 /* Transcript.swift */; };
-		2F4F32D6B3B744BE89FB4899 /* AudioParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4714B14FF254A3F953E12E2 /* AudioParts.swift */; };
+		E334F1F75CD5C3290A905D97 /* WatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D774F19C979221C171F92A10 /* WatchApp.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		0E08E5CA7082FA51CA4A2273 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = FC8D9B02F45FBB5463773240 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D4CEED0CEB0365A8BDCD5B07;
+			remoteInfo = HelpMeBeMeWatch;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		213110F1A9BB106288ED42C8 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				810F4438D1E9F379CB4A6250 /* HelpMeBeMeWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		0E756EC178EAA7B4568FEF6D /* WatchInbox.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchInbox.swift; sourceTree = "<group>"; };
 		34443E02327518CA90FCAD8C /* Journal.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Journal.swift; sourceTree = "<group>"; };
-		E1A1F957C22245ADAE85C2B4 /* LocalSpeech.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LocalSpeech.swift; sourceTree = "<group>"; };
-		B452A3906F4344849E7DAB1A /* VoiceImport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VoiceImport.swift; sourceTree = "<group>"; };
 		38F38A55B1F640F0B778B6A6 /* Transcript.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Transcript.swift; sourceTree = "<group>"; };
-		A4714B14FF254A3F953E12E2 /* AudioParts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AudioParts.swift; sourceTree = "<group>"; };
 		6415D04D1EB3CB77ACABCFFB /* Companion.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Companion.swift; sourceTree = "<group>"; };
+		A4714B14FF254A3F953E12E2 /* AudioParts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AudioParts.swift; sourceTree = "<group>"; };
+		A53CF17BA4C8A6DAB45B9E38 /* HealthReview.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthReview.swift; sourceTree = "<group>"; };
+		AB17B046FEC0674A16FCBFB9 /* iOS.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = iOS.entitlements; sourceTree = "<group>"; };
+		B452A3906F4344849E7DAB1A /* VoiceImport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VoiceImport.swift; sourceTree = "<group>"; };
 		D243B426430C1174535CE1D5 /* HelpMeBeMe.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HelpMeBeMe.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D774F19C979221C171F92A10 /* WatchApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchApp.swift; sourceTree = "<group>"; };
+		DC007A0EC63AFFC83CE61A7E /* ReviewView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReviewView.swift; sourceTree = "<group>"; };
+		DE9CCB82E1257621A3CF0EDC /* DayReview.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DayReview.swift; sourceTree = "<group>"; };
+		DF093A513ABC75573D89593C /* HelpMeBeMeWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HelpMeBeMeWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E1A1F957C22245ADAE85C2B4 /* LocalSpeech.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LocalSpeech.swift; sourceTree = "<group>"; };
+		E6DD9BB84923E132E33BFD64 /* WatchPacket.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchPacket.swift; sourceTree = "<group>"; };
 		EFA9AFA9D3596A3A782677B1 /* AudioJournal.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AudioJournal.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		5C2FBAC182B9EE64E11135DB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		CAC8ADD2353F24A569C33206 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -45,6 +92,15 @@
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
+		D0F9C52ED57AA04B59B25759 /* Watch */ = {
+			isa = PBXGroup;
+			children = (
+				D774F19C979221C171F92A10 /* WatchApp.swift */,
+			);
+			name = Watch;
+			path = Watch;
+			sourceTree = "<group>";
+		};
 		EE9F0A33A7032B22ECE52315 /* Sources */ = {
 			isa = PBXGroup;
 			children = (
@@ -55,6 +111,11 @@
 				B452A3906F4344849E7DAB1A /* VoiceImport.swift */,
 				38F38A55B1F640F0B778B6A6 /* Transcript.swift */,
 				A4714B14FF254A3F953E12E2 /* AudioParts.swift */,
+				DE9CCB82E1257621A3CF0EDC /* DayReview.swift */,
+				A53CF17BA4C8A6DAB45B9E38 /* HealthReview.swift */,
+				DC007A0EC63AFFC83CE61A7E /* ReviewView.swift */,
+				0E756EC178EAA7B4568FEF6D /* WatchInbox.swift */,
+				E6DD9BB84923E132E33BFD64 /* WatchPacket.swift */,
 			);
 			name = Sources;
 			path = Sources;
@@ -64,6 +125,7 @@
 			isa = PBXGroup;
 			children = (
 				D243B426430C1174535CE1D5 /* HelpMeBeMe.app */,
+				DF093A513ABC75573D89593C /* HelpMeBeMeWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -74,6 +136,8 @@
 				F8B69AD015DD68879F3D8D11 /* Products */,
 				B17076BDBF1C855670A9E406 /* Frameworks */,
 				EE9F0A33A7032B22ECE52315 /* Sources */,
+				AB17B046FEC0674A16FCBFB9 /* iOS.entitlements */,
+				D0F9C52ED57AA04B59B25759 /* Watch */,
 			);
 			sourceTree = "<group>";
 		};
@@ -87,14 +151,33 @@
 				CF9855037562161D7DC71B1E /* Sources */,
 				CAC8ADD2353F24A569C33206 /* Frameworks */,
 				04F7628A736FD68074377757 /* Resources */,
+				213110F1A9BB106288ED42C8 /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				8295A3540F2894F599B3C5C1 /* PBXTargetDependency */,
+			);
+			name = HelpMeBeMe;
+			productName = HelpMeBeMe;
+			productReference = D243B426430C1174535CE1D5 /* HelpMeBeMe.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D4CEED0CEB0365A8BDCD5B07 /* HelpMeBeMeWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FC123C24724C08047C1FE1D9 /* Build configuration list for PBXNativeTarget "HelpMeBeMeWatch" */;
+			buildPhases = (
+				5CFA689901C31F5AE9498A34 /* Sources */,
+				5C2FBAC182B9EE64E11135DB /* Frameworks */,
+				F7DA7435A3B2B7C41C7AA9D3 /* Resources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
-			name = HelpMeBeMe;
-			productName = HelpMeBeMe;
-			productReference = D243B426430C1174535CE1D5 /* HelpMeBeMe.app */;
+			name = HelpMeBeMeWatch;
+			productName = HelpMeBeMeWatch;
+			productReference = DF093A513ABC75573D89593C /* HelpMeBeMeWatch.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -122,6 +205,7 @@
 			projectRoot = "";
 			targets = (
 				51CC8E6FD4C35558459EFE1B /* HelpMeBeMe */,
+				D4CEED0CEB0365A8BDCD5B07 /* HelpMeBeMeWatch */,
 			);
 		};
 /* End PBXProject section */
@@ -134,9 +218,25 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F7DA7435A3B2B7C41C7AA9D3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		5CFA689901C31F5AE9498A34 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E334F1F75CD5C3290A905D97 /* WatchApp.swift in Sources */,
+				2AE11EF2975C1AE26C7E03B7 /* WatchPacket.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		CF9855037562161D7DC71B1E /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -148,34 +248,95 @@
 				CC21559644F04F248D0782C9 /* VoiceImport.swift in Sources */,
 				68450833A11C422BBD4A9172 /* Transcript.swift in Sources */,
 				2F4F32D6B3B744BE89FB4899 /* AudioParts.swift in Sources */,
+				A5FE44DA6BD496F8A3E17684 /* DayReview.swift in Sources */,
+				12071B1C7510E7B30822EDBA /* HealthReview.swift in Sources */,
+				6C463494D680853EF8CF5CEB /* ReviewView.swift in Sources */,
+				09B9EB5CC2018902F7516D12 /* WatchInbox.swift in Sources */,
+				BD2170004387F969087E7E73 /* WatchPacket.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		8295A3540F2894F599B3C5C1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = HelpMeBeMeWatch;
+			target = D4CEED0CEB0365A8BDCD5B07 /* HelpMeBeMeWatch */;
+			targetProxy = 0E08E5CA7082FA51CA4A2273 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		17D07AAF09D26387A3F08452 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = HelpMeBe.Me;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "只在你点击录音时使用麦克风，录音保存在手表上，可主动发送到配对手机。";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = me.helpmebe.companion;
+				MARKETING_VERSION = 0.3.0;
+				PRODUCT_BUNDLE_IDENTIFIER = me.helpmebe.companion.watchkitapp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 		539B8B4CCA8B3E31C1356FB3 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = iOS.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = HelpMeBe.Me;
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "将你选中的录音在本机转成带时间的文字，方便搜索与回听。";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "在你主动选择的录音时段查看心率和睡眠，以及前一晚的睡眠。读数只供健康回看，不保存到应用。";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "仅在你主动开始时录制声音。声音保留在本机，录制他人前请先征得同意。";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "将你选中的录音在本机转成带时间的文字，方便搜索与回听。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = me.helpmebe.companion;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		64E7BD8D0077763B9B3CE1A7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = HelpMeBe.Me;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "只在你点击录音时使用麦克风，录音保存在手表上，可主动发送到配对手机。";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = me.helpmebe.companion;
+				MARKETING_VERSION = 0.3.0;
+				PRODUCT_BUNDLE_IDENTIFIER = me.helpmebe.companion.watchkitapp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
 			};
 			name = Debug;
 		};
@@ -299,17 +460,19 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = iOS.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = HelpMeBe.Me;
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "将你选中的录音在本机转成带时间的文字，方便搜索与回听。";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "在你主动选择的录音时段查看心率和睡眠，以及前一晚的睡眠。读数只供健康回看，不保存到应用。";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "仅在你主动开始时录制声音。声音保留在本机，录制他人前请先征得同意。";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "将你选中的录音在本机转成带时间的文字，方便搜索与回听。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = me.helpmebe.companion;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -337,6 +500,15 @@
 			buildConfigurations = (
 				A233A47CAD1F5DE5C55540E7 /* Debug */,
 				928DEC8D860B34F4AC4A3B25 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FC123C24724C08047C1FE1D9 /* Build configuration list for PBXNativeTarget "HelpMeBeMeWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				17D07AAF09D26387A3F08452 /* Release */,
+				64E7BD8D0077763B9B3CE1A7 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

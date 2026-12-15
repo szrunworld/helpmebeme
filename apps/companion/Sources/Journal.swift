@@ -2,7 +2,7 @@ import Foundation
 import AVFoundation
 
 struct Entry: Codable, Identifiable, Equatable {
-    enum Kind: String, Codable { case voice, note, desktop }
+    enum Kind: String, Codable { case voice, note, desktop, memory }
     let id: UUID
     let kind: Kind
     var start: Date
@@ -13,6 +13,8 @@ struct Entry: Codable, Identifiable, Equatable {
     var transcript: Transcript?
     var importDigest: String?
     var importedFromWatch: Bool?
+    var endedAt: Date?
+    var pairedWatch: Bool?
     var interrupted = false
     var expires: Date?
     struct CheckIn: Codable, Equatable {
@@ -110,6 +112,14 @@ struct Journal {
     }
 
     func remove(_ id: UUID) throws {
+        let file = folder(id).appendingPathComponent("entry.json")
+        if let data = try? Data(contentsOf: file),
+           let entry = try? JSONDecoder().decode(Entry.self, from: data),
+           entry.pairedWatch == true {
+            // The delivery window is fixed even if the owner changed local retention.
+            let expiry = entry.start.addingTimeInterval(WatchPacket.lifetime)
+            try JSONEncoder().encode(expiry).write(to: deletionMarker(id), options: .atomic)
+        }
         try fm.removeItem(at: folder(id))
     }
 
@@ -132,6 +142,14 @@ struct Journal {
               onUnreadable: () -> Void = {}) throws -> [Entry] {
         var items: [Entry] = []
         for directory in try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
+            let name = directory.lastPathComponent
+            if name.hasPrefix(".removed-"), let data = try? Data(contentsOf: directory),
+               let until = try? JSONDecoder().decode(Date.self, from: data), until <= now {
+                try fm.removeItem(at: directory)
+            }
+            if name.hasPrefix(".incoming-"), UUID(uuidString: String(name.dropFirst(10))) != nil {
+                try fm.removeItem(at: directory)
+            }
             guard let id = UUID(uuidString: directory.lastPathComponent), id != excluding else { continue }
             let file = directory.appendingPathComponent("entry.json")
             guard var entry = try? JSONDecoder().decode(Entry.self, from: Data(contentsOf: file)), entry.id == id else {
@@ -139,7 +157,7 @@ struct Journal {
                 continue
             }
             if let until = entry.expires, until <= now {
-                try remove(id)
+                try fm.removeItem(at: directory)
                 continue
             }
             if entry.kind == .voice && entry.seconds == 0 {
