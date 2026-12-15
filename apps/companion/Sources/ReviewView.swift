@@ -1,114 +1,140 @@
 import SwiftUI
 
-struct ReviewView: View {
+struct ReviewView<Detail: View>: View {
     @ObservedObject var model: AudioJournal
-    @State private var day = Date()
+    @Binding var selectedDay: Date?
+    let detail: (Entry) -> Detail
+    @State private var original: UUID?
+    @State private var clock = Date()
+    @State private var snapshot: Snapshot?
+    private var day: Date { Calendar.current.startOfDay(for: selectedDay ?? clock) }
+
+    private struct Snapshot {
+        let review: DayReview
+        let recap: EveningReview
+    }
+
     @State private var weekly = false
     @State private var weekEnd = Date()
     @State private var suggestion: String?
     @State private var running = false
     @State private var status: String?
-    @State private var candidate: DayReview.Source?
+    @State private var candidate: Entry?
     @State private var job: Task<Void, Never>?
     @State private var generation = UUID()
     @Environment(\.scenePhase) private var phase
     private let accent = CompanionStyle.forest
 
     var body: some View {
-        let review = DayReview(items: model.items, date: day)
+        let entry = original.flatMap { id in model.items.first { $0.id == id } }
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            LazyVStack(alignment: .leading, spacing: 14) {
                 Picker("时间范围", selection: $weekly) {
                     Text("每日回顾").tag(false)
                     Text("七天回顾").tag(true)
                 }.pickerStyle(.segmented).labelsHidden()
-                DatePicker(weekly ? "回顾截至" : "回顾日期", selection: weekly ? $weekEnd : $day,
+                let daily = Binding<Date>(get: { day }, set: select)
+                DatePicker(weekly ? "回顾截至" : "回顾日期", selection: weekly ? $weekEnd : daily,
                            in: ...Date(), displayedComponents: .date).font(.headline)
+                    .environment(\.locale, CompanionStyle.chinese)
                 if weekly {
                     WeeklyView(model: model, ending: weekEnd) { date in
-                        day = date
+                        select(date)
                         weekly = false
                     }
-                } else if review.sources.isEmpty && !review.reports.isEmpty {
-                    reportList(review.reports)
-                    Text("录音归在开始日。点感受可以回听标记时的原声。")
-                        .font(.callout).foregroundStyle(.secondary)
-                } else if review.sources.isEmpty {
-                    Text("这一天还没有可用的记录。")
-                        .font(.title3).padding(.vertical, 30)
-                    Text("录音、随记或电脑摘要会出现在这里。没有记录的时间保留空白。")
-                        .foregroundStyle(.secondary)
-                } else {
-                    summary(review)
-                    if !review.reports.isEmpty { reportList(review.reports) }
-                    if DeviceReview.supported {
-                        if running { ProgressView("正在本机生成…") }
-                        else {
-                            Button(suggestion == nil ? "在本机生成 AI 回顾" : "重新生成") {
-                                generate(review.modelInput)
-                            }.buttonStyle(.borderedProminent)
-                        }
-                        Text("只使用前 12 条来源各自的前 80 个字符。生成内容仅供核对，不会自动保存。")
-                            .font(.caption).foregroundStyle(.secondary)
-                        if let suggestion { Text(suggestion).textSelection(.enabled) }
-                    } else {
-                        Text("本机的生成式模型不可用，以下内容直接摘自记录。")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    if let status { Text(status).foregroundStyle(.secondary) }
-                    ForEach(Array(review.sources.enumerated()), id: \.element.id) { i, source in
-                        sourceCard(source, number: i + 1)
-                    }
+                } else if let snapshot {
+                    EveningView(model: model, recap: snapshot.recap, review: snapshot.review, open: showOriginal) { draft in
+                        model.stopPlayer()
+                        candidate = draft
+                    }.id(day)
+                    if !snapshot.review.sources.isEmpty { sources(snapshot.review) }
                 }
-            }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
+            }.padding(.horizontal, CompanionStyle.inset).padding(.bottom, 20)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .sheet(item: $candidate) { source in
-            MemoryEditor(model: model, memory: source.memoryDraft) {
-                status = "已保存，可在「记忆」里查看和删除。"
+        .accessibilityHidden(entry != nil)
+        .allowsHitTesting(entry == nil)
+        .overlay {
+            if let entry {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Button {
+                            model.stopPlayer()
+                            original = nil
+                        } label: { Label("返回回顾", systemImage: "chevron.left") }
+                        Spacer()
+                        Text(CompanionStyle.date(entry.start)).font(.callout).foregroundStyle(.secondary)
+                    }
+                    ScrollView {
+                        detail(entry).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }.padding(.horizontal, CompanionStyle.inset)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .background(CompanionStyle.paper)
             }
         }
-        .onChange(of: review.sources) { _, _ in reset() }
+        .sheet(item: $candidate) { memory in
+            let existing = model.items.contains { $0.id == memory.id }
+            MemoryEditor(model: model, memory: memory, existing: existing)
+        }
+        .onReceive(model.$items) { items in
+            if let original, !items.contains(where: { $0.id == original }) { self.original = nil }
+            refresh(items)
+        }
+        .onChange(of: snapshot?.review.sources) { _, _ in reset() }
         .onChange(of: weekly) { _, _ in reset() }
-        .onChange(of: day) { _, _ in reset() }
-        .onChange(of: phase) { _, value in if value == .background { reset() } }
+        .onChange(of: day) { _, _ in reset(); refresh(model.items) }
+        .onChange(of: phase) { _, value in
+            if value == .background { reset() }
+            if value == .active { clock = Date(); model.reload() }
+        }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                guard !Task.isCancelled else { return }
+                clock = Date()
+                if model.items.contains(where: { ($0.expires ?? .distantFuture) <= clock }) { model.reload() }
+                else { refresh(model.items) }
+            }
+        }
         .onDisappear { reset() }
     }
 
-    private func reportList(_ reports: [DayReview.Report]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("我记下的感受").font(.headline)
-                Spacer()
-                if let playing = model.playing, reports.contains(where: { $0.entryID == playing }) {
-                    Button("停止回听") { model.stopPlayer() }
-                }
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack {
-                    ForEach(reports.indices, id: \.self) { index in
-                        let report = reports[index]
-                        let title = report.time.formatted(date: .omitted, time: .shortened) + " · " + report.feeling
-                        if let offset = report.offset, let entry = model.items.first(where: { $0.id == report.entryID }) {
-                            Button { model.play(entry, at: offset) } label: {
-                                Label(title, systemImage: "play.fill")
-                            }.buttonStyle(.bordered)
-                        } else { Text(title).font(.callout).padding(.horizontal, 6) }
-                    }
-                }
-            }
-        }
+    private func showOriginal(_ id: UUID) {
+        model.stopPlayer()
+        model.reload()
+        if model.items.contains(where: { $0.id == id }) { original = id }
+        else { model.message = "原记录已删除或到期。" }
     }
 
-    private func summary(_ review: DayReview) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("这一天留下了 \(review.sources.count) 条记录。")
-                .font(.system(size: 21, design: .serif))
-            if review.desktopSeconds > 0 { Text("电脑活动  \(reviewDuration(review.desktopSeconds)) · 重叠时段只算一次") }
-            if review.recordingSeconds > 0 { Text("当天开始的录音  \(reviewDuration(review.recordingSeconds))") }
-            if review.notes > 0 { Text("随记  \(review.notes) 条") }
-            Text("不同来源可能重叠，时长分开显示。").font(.caption).foregroundStyle(.secondary)
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(16)
-            .background(accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+    private func select(_ date: Date) {
+        selectedDay = Calendar.current.isDateInToday(date) ? nil : Calendar.current.startOfDay(for: date)
+    }
+
+    // Recompute on journal changes, never on each audio playback tick.
+    private func refresh(_ items: [Entry]) {
+        let now = Date()
+        snapshot = Snapshot(review: DayReview(items: items, date: day, now: now),
+                            recap: EveningReview(items: items, date: day, now: now))
+    }
+
+    @ViewBuilder private func sources(_ review: DayReview) -> some View {
+        Text("当天来源 · \(review.sources.count)").font(.headline).padding(.top, 6)
+        if DeviceReview.supported {
+            if running { ProgressView("正在本机生成…") }
+            else {
+                Button(suggestion == nil ? "在本机生成 AI 回顾" : "重新生成") {
+                    generate(review.modelInput)
+                }.buttonStyle(.borderedProminent)
+            }
+            Text("只使用下方前 12 条来源各自的前 80 个字符。生成内容仅供核对，不会自动保存。")
+                .font(.caption).foregroundStyle(.secondary)
+            if let suggestion { Text(suggestion).textSelection(.enabled) }
+        }
+        if let status { Text(status).foregroundStyle(.secondary) }
+        ForEach(Array(review.sources.enumerated()), id: \.element.id) { i, source in
+            sourceCard(source, number: i + 1)
+        }
     }
 
     private func sourceCard(_ source: DayReview.Source, number: Int) -> some View {
@@ -123,7 +149,7 @@ struct ReviewView: View {
                 if entry.kind == .desktop {
                     let end = entry.start.addingTimeInterval(entry.seconds)
                     let dayEnd = Calendar.current.dateInterval(of: .day, for: day)!.end
-                    Text("当天 " + reviewDuration(min(end, dayEnd).timeIntervalSince(source.start)))
+                    Text("当天 " + reviewDuration(min(end, dayEnd, Date()).timeIntervalSince(source.start)))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 #if os(iOS)
@@ -137,7 +163,8 @@ struct ReviewView: View {
                     }
                 }
                 Spacer()
-                Button("留作记忆") { candidate = source }
+                Button("原记录") { showOriginal(source.id) }
+                Button("留作记忆") { model.stopPlayer(); candidate = source.memoryDraft }
             }.foregroundStyle(accent)
         }.padding(16).background(Color.white, in: RoundedRectangle(cornerRadius: 16))
     }

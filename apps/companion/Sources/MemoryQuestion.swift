@@ -50,7 +50,7 @@ struct MemoryQuestion {
         }.first
         if let quoted, !quoted.isEmpty { text = text.replacingOccurrences(of: quoted, with: "") }
         func has(_ phrases: [String]) -> Bool { phrases.contains(where: text.contains) }
-        let moods = ["放松","专注","兴奋","紧张","疲惫","焦虑","开心","难过","平静","压力","愉快"].filter(text.contains)
+        let moods = (EveningReview.quickFeelings + ["焦虑","开心","难过","平静","压力","愉快"]).filter(text.contains)
         states = moods
         let type: Intent
         if !moods.isEmpty || has(["感受", "心情", "情绪", "状态如何"]) { type = .feelings }
@@ -242,7 +242,7 @@ struct MemoryAnswer {
         let decision = q.intent == .decisions
         let lookup = q.intent == .lookup
         if lookup && !q.speechOnly && q.topic.isEmpty { return empty("请补充一个具体关键词，例如「邮箱」。") }
-        let cues = idea ? ["我想", "想法", "可以试", "打算", "不如", "建议", "下一步", "计划", "准备做", "考虑做", "试试看"] :
+        let cues = idea ? EveningReview.ideaCues :
             ["决定","因为","原因","所以","选择了","理由","改成","放弃了","推迟了","改为"]
         var confirmed = [Source]()
         var related = [Source]()

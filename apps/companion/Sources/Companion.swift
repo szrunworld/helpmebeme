@@ -123,7 +123,7 @@ private struct Timeline: View {
             }.padding(4).background(forest.opacity(0.07), in: Capsule()).disabled(busy)
                 .padding(.horizontal, CompanionStyle.inset).padding(.bottom, 14)
             if section == .review {
-                ReviewView(model: model)
+                ReviewView(model: model, selectedDay: $browsingDate) { row($0) }
             } else if section == .recall {
                 FindView(model: model)
             } else if section == .timeline && !archive {
@@ -259,7 +259,7 @@ private struct Timeline: View {
                 }
                 HStack {
                     Menu {
-                        ForEach(["放松", "专注", "兴奋", "紧张", "疲惫"], id: \.self) { feeling in
+                        ForEach(EveningReview.quickFeelings, id: \.self) { feeling in
                             Button(feeling) { model.mark(feeling: feeling) }
                         }
                     } label: { Label("记下此刻的感受", systemImage: "leaf") }
@@ -464,7 +464,16 @@ private struct EditItem: View {
                 DatePicker("结束", selection: $end, in: ...Date())
                 Text("只写愿意分享的摘要，最多 120 字。七天后清除。").font(.caption)
             } else {
-                if item.kind != .memory { TextField("当时感觉怎么样？（选填）", text: $item.feeling).textFieldStyle(.roundedBorder) }
+                if item.kind != .memory {
+                    HStack {
+                        TextField("当时感觉怎么样？（选填）", text: $item.feeling).textFieldStyle(.roundedBorder)
+                        Menu("选感受") {
+                            ForEach(EveningReview.quickFeelings, id: \.self) { feeling in
+                                Button(feeling) { item.feeling = feeling }
+                            }
+                        }.fixedSize()
+                    }
+                }
                 if item.kind == .voice {
                     Toggle("保留到我删除", isOn: Binding(get: { item.expires == nil }, set: {
                         item.expires = $0 ? nil : Date().addingTimeInterval(7 * 86400)

@@ -28,6 +28,7 @@ struct JournalTests {
         let store = try Journal(root: root)
         try testReview(store)
         try testDayTrace()
+        try testEvening(store)
         try testQuestions(store)
         try testActivity(store)
         try testWeek()

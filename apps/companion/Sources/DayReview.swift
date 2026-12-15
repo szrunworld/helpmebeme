@@ -57,7 +57,9 @@ struct DayReview {
                                       offset: mark.offset < entry.seconds ? mark.offset : nil))
             }
             if entry.kind == .desktop {
-                let span = DateInterval(start: entry.start, duration: entry.seconds)
+                let end = min(now, entry.start.addingTimeInterval(entry.seconds))
+                guard entry.start < end else { continue }
+                let span = DateInterval(start: entry.start, end: end)
                 guard span.end > day.start else { continue }
                 desktop.append(span)
             } else if entry.start < day.start { continue }
