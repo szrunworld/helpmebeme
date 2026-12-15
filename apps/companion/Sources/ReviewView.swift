@@ -3,6 +3,8 @@ import SwiftUI
 struct ReviewView: View {
     @ObservedObject var model: AudioJournal
     @State private var day = Date()
+    @State private var weekly = false
+    @State private var weekEnd = Date()
     @State private var suggestion: String?
     @State private var running = false
     @State private var status: String?
@@ -16,15 +18,29 @@ struct ReviewView: View {
         let review = DayReview(items: model.items, date: day)
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                DatePicker("每日回顾", selection: $day, in: ...Date(), displayedComponents: .date)
-                    .font(.headline)
-                if review.sources.isEmpty {
+                Picker("时间范围", selection: $weekly) {
+                    Text("每日回顾").tag(false)
+                    Text("七天回顾").tag(true)
+                }.pickerStyle(.segmented).labelsHidden()
+                DatePicker(weekly ? "回顾截至" : "回顾日期", selection: weekly ? $weekEnd : $day,
+                           in: ...Date(), displayedComponents: .date).font(.headline)
+                if weekly {
+                    WeeklyView(model: model, ending: weekEnd) { date in
+                        day = date
+                        weekly = false
+                    }
+                } else if review.sources.isEmpty && !review.reports.isEmpty {
+                    reportList(review.reports)
+                    Text("录音归在开始日。点感受可以回听标记时的原声。")
+                        .font(.callout).foregroundStyle(.secondary)
+                } else if review.sources.isEmpty {
                     Text("这一天还没有可用的记录。")
                         .font(.title3).padding(.vertical, 30)
                     Text("录音、随记或电脑摘要会出现在这里。没有记录的时间保留空白。")
                         .foregroundStyle(.secondary)
                 } else {
                     summary(review)
+                    if !review.reports.isEmpty { reportList(review.reports) }
                     if DeviceReview.supported {
                         if running { ProgressView("正在本机生成…") }
                         else {
@@ -58,26 +74,47 @@ struct ReviewView: View {
             }
         }
         .onChange(of: review.sources) { _, _ in reset() }
+        .onChange(of: weekly) { _, _ in reset() }
         .onChange(of: day) { _, _ in reset() }
         .onChange(of: phase) { _, value in if value == .background { reset() } }
         .onDisappear { reset() }
+    }
+
+    private func reportList(_ reports: [DayReview.Report]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("我记下的感受").font(.headline)
+                Spacer()
+                if let playing = model.playing, reports.contains(where: { $0.entryID == playing }) {
+                    Button("停止回听") { model.stopPlayer() }
+                }
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack {
+                    ForEach(reports.indices, id: \.self) { index in
+                        let report = reports[index]
+                        let title = report.time.formatted(date: .omitted, time: .shortened) + " · " + report.feeling
+                        if let offset = report.offset, let entry = model.items.first(where: { $0.id == report.entryID }) {
+                            Button { model.play(entry, at: offset) } label: {
+                                Label(title, systemImage: "play.fill")
+                            }.buttonStyle(.bordered)
+                        } else { Text(title).font(.callout).padding(.horizontal, 6) }
+                    }
+                }
+            }
+        }
     }
 
     private func summary(_ review: DayReview) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("这一天留下了 \(review.sources.count) 条记录。")
                 .font(.system(size: 21, design: .serif))
-            if review.desktopSeconds > 0 { Text("电脑活动  \(duration(review.desktopSeconds)) · 重叠时段只算一次") }
-            if review.recordingSeconds > 0 { Text("当天开始的录音  \(duration(review.recordingSeconds))") }
+            if review.desktopSeconds > 0 { Text("电脑活动  \(reviewDuration(review.desktopSeconds)) · 重叠时段只算一次") }
+            if review.recordingSeconds > 0 { Text("当天开始的录音  \(reviewDuration(review.recordingSeconds))") }
             if review.notes > 0 { Text("随记  \(review.notes) 条") }
             Text("不同来源可能重叠，时长分开显示。").font(.caption).foregroundStyle(.secondary)
         }.frame(maxWidth: .infinity, alignment: .leading).padding(16)
             .background(accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
-    }
-
-    private func duration(_ seconds: Double) -> String {
-        let t = Int(seconds.rounded())
-        return t < 60 ? "\(t) 秒" : t < 3600 ? "\(t / 60) 分钟" : "\(t / 3600) 小时 \(t / 60 % 60) 分钟"
     }
 
     private func sourceCard(_ source: DayReview.Source, number: Int) -> some View {
@@ -88,6 +125,17 @@ struct ReviewView: View {
                 if source.isTranscript { Text("· 机器转写") }
             }.font(.callout).foregroundStyle(accent)
             Text(source.excerpt).textSelection(.enabled).font(.body)
+            if let entry = model.items.first(where: { $0.id == source.id }) {
+                if entry.kind == .desktop {
+                    let end = entry.start.addingTimeInterval(entry.seconds)
+                    let dayEnd = Calendar.current.dateInterval(of: .day, for: day)!.end
+                    Text("当天 " + reviewDuration(min(end, dayEnd).timeIntervalSince(source.start)))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                #if os(iOS)
+                if entry.kind == .voice { HealthButton(item: entry) }
+                #endif
+            }
             HStack {
                 if let offset = source.offset, let entry = model.items.first(where: { $0.id == source.id }) {
                     Button(model.playing == entry.id ? "停止" : "回听原声") {

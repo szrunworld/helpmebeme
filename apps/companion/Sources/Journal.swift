@@ -16,6 +16,7 @@ struct Entry: Codable, Identifiable, Equatable {
     var endedAt: Date?
     var pairedWatch: Bool?
     var receivedCopy: Bool?
+    var foregroundApp: Bool?
     var sourceID: UUID?
     var sourceOffset: Double?
     var interrupted = false
@@ -45,13 +46,14 @@ struct DesktopSummary: Codable {
     let start: Date
     let seconds: Double
     let title: String
+    let foregroundApp: Bool?
 
     static func encode(_ item: Entry) throws -> Data {
         guard item.kind == .desktop else { throw JournalError.invalid }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         return try encoder.encode(Self(version: 1, id: item.id, start: item.start,
-                                       seconds: item.seconds, title: item.title))
+                                       seconds: item.seconds, title: item.title, foregroundApp: item.foregroundApp))
     }
 
     static func decode(_ data: Data, now: Date = Date()) throws -> Entry {
@@ -65,6 +67,7 @@ struct DesktopSummary: Codable {
               !summary.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               summary.title.count <= 120 else { throw JournalError.invalid }
         var entry = Entry(.desktop, title: summary.title, start: summary.start, id: summary.id, temporary: true)
+        entry.foregroundApp = summary.foregroundApp
         entry.seconds = summary.seconds
         return entry
     }

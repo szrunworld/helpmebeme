@@ -19,7 +19,7 @@ extension Entry {
         switch kind {
         case .voice: return importedFromWatch == true ? "手表录音" : "录音"
         case .memory: return "记忆"
-        case .desktop: return "电脑摘要"
+        case .desktop: return foregroundApp == true ? "前台应用" : "电脑摘要"
         case .note: return "随记"
         }
     }
@@ -42,6 +42,7 @@ struct TransferBatch: Codable {
         let expires: Date?
         let seconds: Double
         let interrupted: Bool
+        let foregroundApp: Bool?
         let watch: Bool
         let endedAt: Date?
         let markers: [Double]
@@ -58,6 +59,7 @@ struct TransferBatch: Codable {
             expires = item.expires
             seconds = item.seconds
             interrupted = item.interrupted
+            foregroundApp = item.kind == .desktop ? item.foregroundApp : nil
             watch = item.importedFromWatch == true
             endedAt = item.endedAt
             markers = item.markers
@@ -84,6 +86,7 @@ struct TransferBatch: Codable {
                     guard (1...86400).contains(seconds), title.count <= 120,
                           start.addingTimeInterval(seconds) <= now.addingTimeInterval(60),
                           let expires, expires <= start.addingTimeInterval(7 * 86400) else { throw TransferError.invalid }
+                    item.foregroundApp = foregroundApp
                     item.seconds = seconds
                 } else if seconds != 0 { throw TransferError.invalid }
                 return item

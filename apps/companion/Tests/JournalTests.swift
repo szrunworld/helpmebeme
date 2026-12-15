@@ -27,6 +27,8 @@ struct JournalTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try Journal(root: root)
         try testReview(store)
+        try testActivity(store)
+        try testWeek()
         try testRecall()
         try await testTransfer(store, loopback: CommandLine.arguments.contains("--extended") || CommandLine.arguments.contains("--loopback"))
         try testWatch(store)

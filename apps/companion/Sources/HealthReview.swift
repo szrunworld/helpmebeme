@@ -61,19 +61,27 @@ private struct HealthReader {
             guard let value = sample as? HKQuantitySample else { return nil }
             return (value.startDate, value.quantity.doubleValue(for: unit))
         }
+        let previous = try await intervals(window.night)
+        let during = try await intervals(window.recording)
+        return window.summarize(pulse: pulse, sleep: previous + during)
+    }
+
+    func readNights(_ windows: [DateInterval]) async throws -> [DateInterval] {
+        try await store.requestAuthorization(toShare: [], read: [sleep])
+        var nights = [DateInterval]()
+        for window in windows { nights += try await intervals(window) }
+        return nights
+    }
+
+    private func intervals(_ period: DateInterval) async throws -> [DateInterval] {
         let asleep: Set<Int> = [HKCategoryValueSleepAnalysis.asleepUnspecified.rawValue,
                                  HKCategoryValueSleepAnalysis.asleepREM.rawValue,
                                  HKCategoryValueSleepAnalysis.asleepCore.rawValue,
                                  HKCategoryValueSleepAnalysis.asleepDeep.rawValue]
-        func intervals(_ period: DateInterval) async throws -> [DateInterval] {
-            try await samples(sleep, in: period).compactMap { sample in
-                guard let sample = sample as? HKCategorySample, asleep.contains(sample.value) else { return nil }
-                return DateInterval(start: sample.startDate, end: sample.endDate)
-            }
+        return try await samples(sleep, in: period).compactMap { sample in
+            guard let sample = sample as? HKCategorySample, asleep.contains(sample.value) else { return nil }
+            return DateInterval(start: sample.startDate, end: sample.endDate)
         }
-        let previous = try await intervals(window.night)
-        let during = try await intervals(window.recording)
-        return window.summarize(pulse: pulse, sleep: previous + during)
     }
 }
 
@@ -144,6 +152,73 @@ private struct HealthSheet: View {
             .onChange(of: phase) { _, new in
                 if new == .background { snapshot = nil; loading = false; dismiss() }
             }
+        }
+    }
+}
+
+struct WeeklySleepButton: View {
+    let week: WeeklyReview
+    @State private var showing = false
+
+    var body: some View {
+        if HKHealthStore.isHealthDataAvailable() {
+            Button { showing = true } label: { Label("回看这七晚的睡眠", systemImage: "bed.double") }
+                .sheet(isPresented: $showing) { WeeklySleepSheet(week: week) }
+        }
+    }
+}
+
+private struct WeeklySleepSheet: View {
+    let week: WeeklyReview
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @State private var samples: [DateInterval]?
+    @State private var reading = false
+    @State private var failed = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text("从 Apple 健康读取这些日期前一晚的睡眠记录，按前日 18 点至当日中午统计，今天最多统计到当前时间。")
+                    Text("本次只读睡眠。读数仅在这里显示，不加入记忆、传输或生成式回顾。缺少记录不能用来判断清醒或失眠。")
+                    if reading { ProgressView() }
+                    else { Button("授权并查看睡眠") { reading = true } }
+                    if failed { Text("睡眠记录暂时不可用，请稍后重试。") }
+                }
+                if let samples {
+                    Section("按醒来日归类的睡眠记录") {
+                        ForEach(week.days.reversed()) { day in
+                            VStack(alignment: .leading, spacing: 5) {
+                                HStack {
+                                    Text(day.id.formatted(.dateTime.month().day().weekday().locale(Locale(identifier: "zh_CN"))))
+                                    Spacer()
+                                    Text(day.sleepDuration(samples).map(reviewDuration) ?? "未见可用记录")
+                                }
+                                Text(day.night.start.formatted() + " – " + day.night.end.formatted())
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("七晚睡眠")
+            .toolbar { Button("关闭") { dismiss() } }
+            .task(id: reading) {
+                guard reading else { return }
+                samples = nil
+                failed = false
+                do {
+                    let intervals = try await HealthReader().readNights(week.days.map(\.night))
+                    try Task.checkCancellation()
+                    samples = intervals
+                } catch { if !Task.isCancelled { failed = true } }
+                reading = false
+            }
+            .onChange(of: phase) { _, new in
+                if new == .background { reading = false; samples = nil; dismiss() }
+            }
+            .onDisappear { samples = nil }
         }
     }
 }

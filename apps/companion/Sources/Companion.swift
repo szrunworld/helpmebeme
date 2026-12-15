@@ -45,6 +45,8 @@ private struct Timeline: View {
     @ObservedObject var model: AudioJournal
     #else
     @StateObject private var model = AudioJournal()
+    @StateObject private var activity = MacActivity()
+    @State private var choosingApps = false
     #endif
     @State private var editing: Entry?
     @State private var removing: Entry?
@@ -91,6 +93,15 @@ private struct Timeline: View {
                     Label("隐私", systemImage: "lock").font(.callout)
                 }.disabled(busy)
             }.padding(.horizontal, 22).padding(.vertical, 15)
+            #if os(macOS)
+            if let deadline = activity.deadline {
+                HStack {
+                    Label("正在记录所选应用 · 至 " + deadline.formatted(date: .omitted, time: .shortened), systemImage: "macwindow")
+                    Spacer()
+                    Button("停止") { activity.stop() }
+                }.font(.callout).foregroundStyle(forest).padding(.horizontal, 22).padding(.bottom, 10)
+            }
+            #endif
             Picker("页面", selection: $section) {
                 ForEach(Section.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.pickerStyle(.segmented).labelsHidden().disabled(busy).padding(.horizontal, 20).padding(.bottom, 14)
@@ -104,6 +115,12 @@ private struct Timeline: View {
             }
         }
         .onChange(of: section) { _, _ in query = ""; model.stopPlayer(); model.reload() }
+        #if os(macOS)
+        .sheet(isPresented: $choosingApps) {
+            ActivitySetup { apps, minutes in activity.start(apps, minutes: minutes, model: model) }
+        }
+        .onDisappear { activity.stop() }
+        #endif
         .sheet(isPresented: $transfer) { TransferView(model: model) }
         .modifier(TimelineActions(model: model, editing: $editing, incoming: $incoming,
                     importing: $importing, audioImport: $audioImport, preview: $preview, file: $file,
@@ -118,6 +135,12 @@ private struct Timeline: View {
                     HStack {
                         Text(section == .memories ? "我选择留下的" : "时间线").font(.title3.bold())
                         Spacer()
+                        #if os(macOS)
+                        if section == .timeline && activity.deadline == nil {
+                            Button { choosingApps = true } label: { Label("记录应用", systemImage: "macwindow") }
+                                .disabled(busy || !model.ready)
+                        }
+                        #endif
                         if section == .timeline { Menu {
                             Button("导入手表或手机录音") { audioImport = true; importing = true }
                             #if os(macOS)
@@ -279,7 +302,7 @@ private struct Timeline: View {
                 let voice = item.kind == .voice
                 Image(systemName: voice ? "waveform" : item.kind == .desktop ? "laptopcomputer" : "pencil")
                 Text(item.start.formatted(date: .omitted, time: .shortened)).monospacedDigit()
-                Text(voice ? clock(item.seconds) : item.kind == .desktop ? "电脑 · \(Int(item.seconds / 60)) 分钟" : item.kind == .memory ? "记忆" : "随记")
+                Text(voice ? clock(item.seconds) : item.kind == .desktop ? item.categoryName + " · " + reviewDuration(item.seconds) : item.kind == .memory ? "记忆" : "随记")
                 Spacer()
                 Menu {
                     if item.kind != .desktop {
@@ -523,7 +546,7 @@ private struct TimelineActions: ViewModifier {
                 do { try model.save(item); query = "" } catch { model.message = error.localizedDescription }
             }
             Button("取消", role: .cancel) {}
-        } message: { item in Text("\(item.title)\n\(item.start.formatted()) · \(Int(item.seconds / 60)) 分钟\n自发生时起保留 7 天。") }
+        } message: { item in Text("\(item.title)\n\(item.start.formatted()) · \(item.categoryName) · \(reviewDuration(item.seconds))\n自发生时起保留 7 天。") }
         .alert("删除转写文字？", isPresented: presented($eraseText), presenting: eraseText) { item in
             Button("删除转写", role: .destructive) { model.clearTranscript(item.id) }
             Button("取消", role: .cancel) {}
@@ -546,7 +569,7 @@ private struct TimelineActions: ViewModifier {
             Button("修改下次录音的保留选择") { retention = "" }
             Button("知道了", role: .cancel) {}
         } message: {
-            Text("没有登录、云端同步或自动监听。附近传输需主动配对，副本各自保管。转写需主动选择语言，只使用系统的设备端语音识别。感受来自你本人。iPhone 上可主动查看健康记录，读数不写入时间线。随记和确认的记忆保留到你删除。电脑摘要 7 天后清理。过期文件在打开应用或刷新记录时清理。导出摘要是明文文件，请自行保管。")
+            Text("没有登录、云端同步或自动录音。Mac 仅在你主动开启后记录所选应用的前台时段。附近传输需主动配对，副本各自保管。转写需主动选择语言，只使用系统的设备端语音识别。感受来自你本人。iPhone 上可主动查看健康记录，读数不写入时间线。随记和确认的记忆保留到你删除。电脑摘要 7 天后清理。过期文件在打开应用或刷新记录时清理。导出摘要是明文文件，请自行保管。")
         }
         .alert("HelpMeBe.Me", isPresented: presented($model.message)) { Button("好") {} }
             message: { Text(model.message ?? "") }

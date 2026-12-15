@@ -25,6 +25,14 @@ struct DayReview {
         let isTranscript: Bool
     }
 
+    struct Report: Equatable {
+        let entryID: UUID
+        let time: Date
+        let feeling: String
+        let offset: Double?
+    }
+
+    let reports: [Report]
     let sources: [Source]
     let desktopSeconds: Double
     let recordingSeconds: Double
@@ -32,12 +40,22 @@ struct DayReview {
 
     init(items: [Entry], date: Date, now: Date = Date(), calendar: Calendar = .current) {
         let day = calendar.dateInterval(of: .day, for: date)!
+        var reports = [Report]()
+        func duringDay(_ time: Date) -> Bool { day.start <= time && time < day.end && time <= now }
         var desktop = [DateInterval]()
         var seconds = 0.0
         var count = 0
         var evidence: [Source] = []
         for entry in items where entry.kind != .memory && (entry.expires ?? .distantFuture) > now {
-            guard entry.start < day.end else { continue }
+            guard entry.start < day.end && entry.start <= now else { continue }
+            if duringDay(entry.start), !entry.feeling.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                reports.append(Report(entryID: entry.id, time: entry.start, feeling: entry.feeling,
+                                      offset: entry.kind == .voice && entry.seconds > 0 ? 0 : nil))
+            }
+            for mark in entry.checkIns where duringDay(mark.observedAt) && !mark.feeling.isEmpty {
+                reports.append(Report(entryID: entry.id, time: mark.observedAt, feeling: mark.feeling,
+                                      offset: mark.offset < entry.seconds ? mark.offset : nil))
+            }
             if entry.kind == .desktop {
                 let span = DateInterval(start: entry.start, duration: entry.seconds)
                 guard span.end > day.start else { continue }
@@ -48,7 +66,7 @@ struct DayReview {
             var fromSpeech = false
             let label: String
             switch entry.kind {
-            case .desktop: label = "电脑摘要"
+            case .desktop: label = entry.categoryName
             case .memory: continue
             case .note: count += 1; label = "随记"
             case .voice:
@@ -67,6 +85,7 @@ struct DayReview {
             evidence.append(Source(id: entry.id, start: max(day.start, entry.start),
                                    type: label, excerpt: body, offset: offset, isTranscript: fromSpeech))
         }
+        self.reports = reports.sorted { $0.time < $1.time }
         sources = evidence.sorted { $0.start < $1.start }
         desktopSeconds = coveredSeconds(desktop, in: day)
         recordingSeconds = seconds
