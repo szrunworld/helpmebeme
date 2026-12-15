@@ -83,6 +83,9 @@ extension JournalTests {
         let reopened = try Journal(root: store.root)
         try check(reopened.receiveWatch(packet, bytes: bytes, now: end) == saved && (try reopened.read(now: end)) == [saved],
                   "retry after restart preserves edits and creates no duplicate")
+        saved.expires = end
+        try store.update(saved)
+        try check(rejected(packet, bytes), "never acknowledge an expired iPhone copy awaiting cleanup")
         saved.expires = nil
         try store.update(saved)
         try check(reopened.receiveWatch(packet, bytes: bytes, now: end).expires == nil,

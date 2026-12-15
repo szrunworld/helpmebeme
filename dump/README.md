@@ -18,6 +18,7 @@
 6. [`05-validation-and-research.md`](05-validation-and-research.md) — 假设、指标、访谈与实验计划
 7. [`06-decision-log.md`](06-decision-log.md) — 已做决定、理由、影响和重访条件
 8. [`07-voice-timeline.md`](07-voice-timeline.md) — 直接录音、主观状态和电脑摘要试验
+9. [`08-companion-beta.md`](08-companion-beta.md) — 三端录音、传输可靠性与 30 天内测计划
 
 按时间保留的讨论整理位于 [`notes/`](notes/)，去标识化用户研究位于 [`research/`](research/)。
 

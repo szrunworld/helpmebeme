@@ -33,8 +33,10 @@ struct TransferBatch: Codable {
     static let countLimit = 20
     let version: Int
     let records: [Record]
+    // Makes repeat attempts distinct, even when the selected content is unchanged.
+    var attempt: UUID? = UUID()
 
-    struct Record: Codable, Identifiable {
+    struct Record: Codable, Identifiable, Equatable {
         let id: UUID
         let kind: Entry.Kind
         let start: Date
@@ -192,13 +194,40 @@ extension Journal {
             || fm.fileExists(atPath: deletionMarker(id).path)
     }
 
+    // Compare only the fields the sender provided, plus every byte of every audio part.
+    // Device-local annotations, pairing flags and links never participate.
+    private func matches(_ record: TransferBatch.Preview) throws -> Bool {
+        let data = try Data(contentsOf: audio(record.id).deletingLastPathComponent().appendingPathComponent("entry.json"))
+        let local = try JSONDecoder().decode(Entry.self, from: data)
+        let incoming = record.item
+        let withText = incoming.transcript != nil
+        let withFeelings = !incoming.feeling.isEmpty || !incoming.checkIns.isEmpty
+        func comparable(_ item: Entry) -> TransferBatch.Record {
+            TransferBatch.Record(item, audio: [], includeText: withText, includeFeelings: withFeelings)
+        }
+        guard comparable(local) == comparable(incoming) else { return false }
+        if local.kind == .voice {
+            guard local.durations == incoming.durations else { return false }
+            for (index, expected) in record.audio.enumerated() {
+                let handle = try FileHandle(forReadingFrom: partURL(record.id, index))
+                defer { try? handle.close() }
+                guard try handle.read(upToCount: expected.count + 1) == expected else { return false }
+            }
+        }
+        return true
+    }
+
     // One staged directory per record. Never overwrite local edits or a watch deletion marker.
-    func accept(_ selection: [TransferBatch.Preview], now: Date = Date()) -> TransferResult {
+    func receiveRecords(_ batch: [TransferBatch.Preview], selected: Set<UUID>,
+                        now: Date = Date()) -> [Delivery] {
         let fm = FileManager.default
-        var result = TransferResult()
-        for record in selection {
-            if occupied(record.id) { result.skipped += 1; continue }
-            guard (record.item.expires ?? .distantFuture) > now else { result.failed += 1; continue }
+        return batch.map { record in
+            guard selected.contains(record.id) else { return .declined }
+            guard (record.item.expires ?? .distantFuture) > now else { return .expired }
+            if fm.fileExists(atPath: deletionMarker(record.id).path) { return .conflict }
+            if occupied(record.id) {
+                return (try? matches(record)) == true ? .matched : .conflict
+            }
             do {
                 let stage = root.appendingPathComponent(".incoming-" + UUID().uuidString)
                 try fm.createDirectory(at: stage, withIntermediateDirectories: false)
@@ -214,9 +243,8 @@ extension Journal {
                     throw TransferError.invalid
                 }
                 try fm.moveItem(at: stage, to: audio(record.id).deletingLastPathComponent())
-                result.saved += 1
-            } catch { result.failed += 1 }
+                return try matches(record) ? .saved : .failed
+            } catch { return .failed }
         }
-        return result
     }
 }

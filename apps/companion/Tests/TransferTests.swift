@@ -45,15 +45,39 @@ extension JournalTests {
         try check((try? TransferBatch.preview(duplicate)) == nil, "reject duplicate identifiers in a batch")
         let junk = TransferBatch.Record(voice, audio: [Data([1,2,3])], includeText: false, includeFeelings: false)
         try check((try? junk.entry(now: Date())) == nil, "reject unreadable transferred audio")
-        try check(receiver.accept([all.last!], now: voice.expires!).failed == 1 && (try receiver.read()).isEmpty,
+        try check(receiver.receiveRecords([all.last!], selected: [voice.id], now: voice.expires!) == [.expired] && (try receiver.read()).isEmpty,
                   "recheck expiry between preview and confirm")
-        try check(receiver.accept(all).saved == 4 && (try receiver.read()).count == 4, "commit a verified batch only on approval")
+        try check(receiver.receiveRecords(all, selected: Set(all.map(\.id))) == Array(repeating: .saved, count: 4) && (try receiver.read()).count == 4, "commit a verified batch only on approval")
         try check(try Data(contentsOf: receiver.partURL(voice.id, 1)) == Data(contentsOf: sender.partURL(voice.id, 1)),
                   "second audio part survives transfer byte for byte")
+        try check(receiver.receiveRecords(all, selected: []) == Array(repeating: .declined, count: 4),
+                  "a declined item never discloses whether the receiver has it")
+        try check(receiver.receiveRecords(preview, selected: [voice.id]).last == .matched &&
+                  (try receiver.read()).first(where: { $0.id == voice.id })?.feeling == voice.feeling,
+                  "compare only supplied fields and preserve receiver-only feelings")
+        var wrongTiming = all.last!.item
+        wrongTiming.partDurations = [0.1, wrongTiming.seconds - 0.1]
+        try receiver.update(wrongTiming)
+        try check(receiver.receiveRecords(all, selected: [voice.id]).last == .conflict,
+                  "inconsistent local segment timing cannot pass as a matching audio copy")
+        try receiver.update(all.last!.item)
+        let part = receiver.partURL(voice.id, 1)
+        let original = try Data(contentsOf: part)
+        try Data(original.dropLast()).write(to: part)
+        try check(receiver.receiveRecords(all, selected: [voice.id]).last == .conflict &&
+                  (try Data(contentsOf: part)) == Data(original.dropLast()),
+                  "never acknowledge or overwrite a damaged stored audio part")
+        try original.write(to: part)
+        try Data().write(to: receiver.deletionMarker(voice.id))
+        try check(receiver.receiveRecords(all, selected: [voice.id]).last == .conflict,
+                  "a watch deletion marker blocks even an otherwise matching receipt")
+        try FileManager.default.removeItem(at: receiver.deletionMarker(voice.id))
+        try check(try sender.package(selected, includeText: true, includeFeelings: true) != optIn,
+                  "fresh attempt identifier distinguishes retries of the same batch")
         var edited = record
         edited.title = "手机上的新标题"
         try receiver.update(edited)
-        try check(receiver.accept(all).skipped == 4 && (try receiver.read()).contains(edited),
+        try check(receiver.receiveRecords(all, selected: Set(all.map(\.id))) == [.matched,.matched,.matched,.conflict] && (try receiver.read()).contains(edited),
                   "skip existing identifiers without overwriting edits")
         for item in items { try receiver.remove(item.id) }
         let pin = PairCode()
@@ -72,12 +96,19 @@ extension JournalTests {
             print("Timed out", host.phase, host.status, client.phase, client.status)
             throw TransferError.missing
         }
-        func connect(wrong: Bool = false) async throws {
+        func connect(wrong: Bool = false, payload: Data? = nil,
+                     handler: @escaping @MainActor (TransferReceipt) -> Void = { _ in }) async throws {
             try host.receive(loopback: true)
             try await wait { host.port != nil && !host.code.isEmpty }
             let code = wrong ? PairCode().formatted : host.code
-            try client.send(optIn, count: 4, code: code, loopbackPort: host.port!)
+            try client.send(payload ?? optIn, count: 4, code: code, loopbackPort: host.port!, onReceipt: handler)
         }
+        try host.receive(loopback: true)
+        try await wait { host.port != nil && !host.code.isEmpty }
+        try client.send(optIn, count: 4, code: host.code, loopbackPort: host.port!, validUntil: .distantPast)
+        try await wait { client.phase == .finished }
+        try check(client.status.contains("到期") && client.receipt == nil && host.incoming.isEmpty,
+                  "expiry while connecting blocks transmission before the first payload frame")
         try await connect(wrong: true)
         try await wait { client.phase == .finished }
         try check(client.result == nil && host.incoming.isEmpty && (try receiver.read()).isEmpty,
@@ -94,5 +125,30 @@ extension JournalTests {
         try await wait { client.phase == .finished }
         try check(client.result == TransferResult(saved: 2, skipped: 2) && (try receiver.read()).count == 2,
                   "loopback TLS delivers selected audio and returns exact save counts")
+        try check(client.receipt?.outcomes == [.saved, .declined, .declined, .saved],
+                  "ordered receipt identifies the actual records approved for saving")
+
+        // Simulate loss after the commit and before the return frame.
+        let lost = try RetrySelection(ids: selected.map(\.id))
+        try sender.rememberRetry(lost)
+        try await connect { receipt in try? sender.settleRetry(lost, receipt: receipt) }
+        try await wait { host.phase == .preview }
+        _ = receiver.receiveRecords(host.incoming, selected: [memory.id])
+        host.reset()
+        try await wait { client.phase == .finished }
+        let restarted = try Journal(root: sender.root)
+        try check(client.receipt == nil && (try restarted.retrySelection()) == lost &&
+                  (try receiver.read()).count == 3, "disconnect after commit retains pending selection across restart")
+        let next = try RetrySelection(ids: lost.ids)
+        try restarted.rememberRetry(next)
+        let fresh = try sender.package(selected, includeText: true, includeFeelings: true)
+        try await connect(payload: fresh) { receipt in try? restarted.settleRetry(next, receipt: receipt) }
+        try await wait { host.phase == .preview }
+        host.confirm(Set(next.ids), store: receiver)
+        try await wait { client.phase == .finished }
+        try check(client.receipt?.outcomes == [.matched, .matched, .saved, .matched] &&
+                  (try restarted.retrySelection()) == nil && (try receiver.read()).count == 4,
+                  "re-pair and verify existing copies, write only the missing item and clear the queue")
+        try check(client.receipt?.digest == WatchPacket.hash(fresh), "receipt bound to the retry payload")
     }
 }

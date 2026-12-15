@@ -41,14 +41,19 @@ final class Nearby: ObservableObject {
     @Published private(set) var code = ""
     @Published private(set) var status = ""
     @Published private(set) var incoming: [TransferBatch.Preview] = []
-    @Published private(set) var result: TransferResult?
+    @Published private(set) var receipt: TransferReceipt?
+    var result: TransferResult? { receipt?.result }
+    private var onReceipt: (@MainActor (TransferReceipt) -> Void)?
+    private var digest = ""
+    private var started = false
+    private var validUntil: Date?
     private var listener: NWListener?
     private var browser: NWBrowser?
     private var connection: NWConnection?
     private var timer: Task<Void, Never>?
     private var token = UUID()
     private var sentCount = 0
-    private let failure = "未收到保存确认。请核对配对码、局域网权限和两端连接，重试时会跳过已有记录。"
+    private let failure = "未收到保存确认。请核对配对码、局域网权限和两端连接，重试时可以核对已有副本。"
 
     var port: NWEndpoint.Port? { listener?.port }
 
@@ -65,13 +70,18 @@ final class Nearby: ObservableObject {
         incoming = []
         code = ""
         status = ""
-        result = nil
+        receipt = nil
+        onReceipt = nil
+        digest = ""
+        sentCount = 0
+        validUntil = nil
+        started = false
         phase = .idle
     }
 
-    private func finish(_ message: String, _ summary: TransferResult? = nil) {
+    private func finish(_ message: String, _ summary: TransferReceipt? = nil) {
         reset()
-        result = summary
+        receipt = summary
         status = message
         phase = .finished
     }
@@ -81,7 +91,8 @@ final class Nearby: ObservableObject {
         timer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled, let self else { return }
-            self.finish("连接已超时，配对码失效。请检查两端记录后重新配对。")
+            if let receipt = self.receipt { self.finish("本机已处理。发送回执超时。", receipt) }
+            else { self.finish("连接已超时，配对码失效。请检查两端记录后重新配对。") }
         }
     }
 
@@ -122,10 +133,15 @@ final class Nearby: ObservableObject {
         server.start(queue: .main)
     }
 
-    func send(_ data: Data, count: Int, code: String, loopbackPort: NWEndpoint.Port? = nil) throws {
+    func send(_ data: Data, count: Int, code: String, loopbackPort: NWEndpoint.Port? = nil, validUntil: Date? = nil,
+              onReceipt: @escaping @MainActor (TransferReceipt) -> Void = { _ in }) throws {
         guard let pin = PairCode(code) else { throw TransferError.code }
         guard (1...TransferBatch.maxBytes).contains(data.count) else { throw TransferError.limit }
         reset()
+        guard (1...TransferBatch.countLimit).contains(count) else { throw TransferError.limit }
+        self.validUntil = validUntil
+        self.onReceipt = onReceipt
+        digest = WatchPacket.hash(data)
         sentCount = count
         if let port = loopbackPort {
             attach(NWConnection(host: "127.0.0.1", port: port, using: pin.parameters()), sending: data)
@@ -172,7 +188,13 @@ final class Nearby: ObservableObject {
                 guard let self, self.token == session, let peer else { return }
                 switch state {
                 case .ready:
+                    guard !self.started else { return }
+                    self.started = true
                     if let sending {
+                        if let cutoff = self.validUntil, cutoff <= Date() {
+                            self.finish("等待配对时有记录已到期，未发送本批内容。请刷新后重新选择。")
+                            return
+                        }
                         self.status = "正在传输所选记录…"
                         self.frame(sending) { [weak self] in
                             guard let self else { return }
@@ -185,7 +207,7 @@ final class Nearby: ObservableObject {
                         self.readFrame(peer, receipt: false)
                     }
                 case .failed, .cancelled, .waiting(.tls):
-                    if let result = self.result { self.finish("本机" + result.message + "回执未送达。", result) }
+                    if let receipt = self.receipt { self.finish("本机已处理。回执未确认送达。", receipt) }
                     else { self.finish(self.failure) }
                 default: break
                 }
@@ -202,7 +224,7 @@ final class Nearby: ObservableObject {
             MainActor.assumeIsolated {
                 guard let self, self.token == session else { return }
                 if error != nil {
-                    if let result = self.result { self.finish("本机" + result.message + "回执未送达。", result) }
+                    if let receipt = self.receipt { self.finish("本机已处理。回执未确认送达。", receipt) }
                     else { self.finish(self.failure) }
                 } else { then() }
             }
@@ -224,22 +246,27 @@ final class Nearby: ObservableObject {
                         guard let self, self.token == session else { return }
                         guard error == nil, let data, data.count == size else { self.finish(self.failure); return }
                         if receipt {
-                            guard let report = try? JSONDecoder().decode(TransferResult.self, from: data),
-                                  [report.saved, report.skipped, report.failed].allSatisfy({ (0...self.sentCount).contains($0) }),
-                                  report.saved + report.skipped + report.failed == self.sentCount
+                            guard let report = try? TransferReceipt.verified(data, count: self.sentCount, digest: self.digest)
                             else { self.finish(self.failure); return }
-                            self.finish("接收端" + report.message, report)
+                            self.onReceipt?(report)
+                            let message = report.outcomes == nil
+                                ? "旧版设备仅返回总数。" + report.result.message + "请在接收端核对明细。"
+                                : "已收到接收端回执。"
+                            self.finish(message, report)
                         } else {
                             self.status = "正在检查录音…"
                             Task {
-                                let decoded = await Task.detached { try TransferBatch.preview(data) }.result
+                                let decoded = await Task.detached {
+                                    (try TransferBatch.preview(data), WatchPacket.hash(data))
+                                }.result
                                 guard self.token == session else { return }
                                 switch decoded {
                                 case .failure(let error): self.finish(error.localizedDescription)
-                                case .success(let records):
+                                case .success(let (records, digest)):
+                                    self.digest = digest
                                     self.incoming = records
                                     self.phase = .preview
-                                    self.status = "确认后才写入本机，已有记录不会被覆盖。"
+                                    self.status = "勾选后保存或核对，已有记录不会被覆盖。"
                                     self.timeout(180)
                                 }
                             }
@@ -252,15 +279,13 @@ final class Nearby: ObservableObject {
 
     func confirm(_ selected: Set<UUID>, store: Journal) {
         guard phase == .preview else { return }
-        let records = incoming.filter { selected.contains($0.id) }
-        var report = store.accept(records)
-        report.skipped += incoming.count - records.count
-        result = report
+        let outcomes = store.receiveRecords(incoming, selected: selected)
+        let report = TransferReceipt(outcomes, digest: digest)
+        receipt = report
         phase = .transferring
         status = "已处理，正在返回回执…"
         incoming = []
-        guard let bytes = try? JSONEncoder().encode(report) else { finish(report.message, report); return }
-        let summary = report
-        frame(bytes) { [weak self] in self?.finish("本机" + summary.message, summary) }
+        guard let bytes = try? JSONEncoder().encode(report) else { finish("本机已处理。回执发送失败。", report); return }
+        frame(bytes) { [weak self] in self?.finish("本机已处理，已发出回执。", report) }
     }
 }

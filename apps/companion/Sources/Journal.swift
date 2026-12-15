@@ -173,6 +173,8 @@ struct Journal {
             }
             items.append(entry)
         }
+        // A damaged retry hint must never make the journal unreadable.
+        try? pruneRetry(keeping: Set(items.map(\.id)), now: now)
         return items.sorted { $0.start > $1.start }
     }
 }

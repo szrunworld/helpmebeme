@@ -30,6 +30,7 @@ struct JournalTests {
         try testDayTrace()
         try testEvening(store)
         try testLongReview()
+        try testDelivery(store)
         try testQuestions(store)
         try testActivity(store)
         try testWeek()

@@ -15,6 +15,7 @@ struct DeviceCenter: View {
     @ObservedObject var model: AudioJournal
     @State var page: CenterPage
     @State private var transfer = false
+    @State private var unconfirmed = 0
     @State private var microphone = ""
     @State private var speech = ""
     @State private var watch = ""
@@ -46,7 +47,7 @@ struct DeviceCenter: View {
         #endif
         .onAppear { refresh() }
         .onChange(of: phase) { _, next in if next == .active { refresh() } }
-        .sheet(isPresented: $transfer) { TransferView(model: model) }
+        .sheet(isPresented: $transfer, onDismiss: refresh) { TransferView(model: model) }
     }
 
     @ViewBuilder private var deviceList: some View {
@@ -63,6 +64,10 @@ struct DeviceCenter: View {
         #endif
         panel("Mac 与 iPhone", icon: "arrow.left.arrow.right") {
             Text("让两台设备连接同一局域网。先在接收端获取一次性配对码，再从发送端选择记录。")
+            if unconfirmed > 0 {
+                Label("上次发送有 \(unconfirmed) 条未确认，可重新配对核对。", systemImage: "arrow.clockwise.circle")
+                    .foregroundStyle(tint)
+            }
             Button("打开附近传输") { model.reload(); transfer = true }
                 .buttonStyle(.borderedProminent).disabled(!model.ready || model.transcribing != nil)
             if model.transcribing != nil { Text("当前正在转写，结束后可以传输。") }
@@ -117,6 +122,7 @@ struct DeviceCenter: View {
                 Text("最早到期 · " + next.formatted()).foregroundStyle(.secondary)
             }
             Text("随记和独立记忆保留到手动删除。删除原声不会删除已确认的记忆。导出的摘要是明文文件。")
+            Text("附近传输只在本机暂存最近一次未确认的记录编号、批次编号和时间，24 小时后刷新清理。可在「附近传输」清除。")
             Text("无需账号。没有云端自动同步，记忆问答在本机匹配，生成式回顾只在支持的设备上按需运行。")
         }
     }
@@ -130,6 +136,7 @@ struct DeviceCenter: View {
     }
 
     private func refresh() {
+        unconfirmed = (try? model.journal?.retrySelection()?.ids.count) ?? 0
         switch AVAudioApplication.shared.recordPermission {
         case .granted: microphone = "已允许"
         case .denied: microphone = "未允许"

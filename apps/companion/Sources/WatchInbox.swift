@@ -35,6 +35,7 @@ extension Journal {
         let data = try Data(contentsOf: target.appendingPathComponent("entry.json"))
         let saved = try JSONDecoder().decode(Entry.self, from: data)
         guard saved.id == packet.id, saved.kind == .voice, saved.pairedWatch == true,
+              (saved.expires ?? .distantFuture) > now,
               saved.importDigest == packet.digest, saved.start == packet.start,
               saved.endedAt == packet.end, saved.interrupted == packet.interrupted,
               try WatchPacket.load(audio(saved.id)) == bytes else { throw JournalError.duplicate }
