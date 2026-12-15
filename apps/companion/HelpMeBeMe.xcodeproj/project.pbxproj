@@ -25,12 +25,14 @@
 		810F4438D1E9F379CB4A6250 /* HelpMeBeMeWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = DF093A513ABC75573D89593C /* HelpMeBeMeWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		90A9B1C3E988E908575A1C74 /* WeeklyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 311C48D9615AE0A355D33036 /* WeeklyView.swift */; };
 		98B17BB1D3EF82E4CC7116DC /* EveningView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC6F5955953A82665174063D /* EveningView.swift */; };
+		9B720E01591E2EC60104BD02 /* LongView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2101163F6540CC84291F6FDD /* LongView.swift */; };
 		A1E67BF69A2E41549DDAA324 /* LocalSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1A1F957C22245ADAE85C2B4 /* LocalSpeech.swift */; };
 		A5FE44DA6BD496F8A3E17684 /* DayReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE9CCB82E1257621A3CF0EDC /* DayReview.swift */; };
 		AB596051CF3C33333209A187 /* Companion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6415D04D1EB3CB77ACABCFFB /* Companion.swift */; };
 		B238E13315E74A5776F82311 /* AskView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 879B78929853C6B661DAEBC8 /* AskView.swift */; };
 		BCEFF12E68A23FCABAEC7FC5 /* Journal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34443E02327518CA90FCAD8C /* Journal.swift */; };
 		BD2170004387F969087E7E73 /* WatchPacket.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6DD9BB84923E132E33BFD64 /* WatchPacket.swift */; };
+		C6E07747E5BC45D6B6790A00 /* LongReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D1D13A88651695AE3C3F42 /* LongReview.swift */; };
 		C9411A3300F074EA1E0FCDA1 /* TransferView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CDF52D77B183B5E2E93304F /* TransferView.swift */; };
 		CA6060E71B664BF190053916 /* CompanionStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F233D6AF06C9F6D3F103F25 /* CompanionStyle.swift */; };
 		CC21559644F04F248D0782C9 /* VoiceImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B452A3906F4344849E7DAB1A /* VoiceImport.swift */; };
@@ -71,6 +73,7 @@
 		092B169E61814A263EB7625A /* Nearby.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Nearby.swift; sourceTree = "<group>"; };
 		0E756EC178EAA7B4568FEF6D /* WatchInbox.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchInbox.swift; sourceTree = "<group>"; };
 		11DE3BD9E9261E1FB8729EBA /* RecallView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecallView.swift; sourceTree = "<group>"; };
+		2101163F6540CC84291F6FDD /* LongView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LongView.swift; sourceTree = "<group>"; };
 		2D6454689AF22C28B3F92B28 /* TransferBatch.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TransferBatch.swift; sourceTree = "<group>"; };
 		2F233D6AF06C9F6D3F103F25 /* CompanionStyle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CompanionStyle.swift; sourceTree = "<group>"; };
 		311C48D9615AE0A355D33036 /* WeeklyView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WeeklyView.swift; sourceTree = "<group>"; };
@@ -92,6 +95,7 @@
 		AB17B046FEC0674A16FCBFB9 /* iOS.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = iOS.entitlements; sourceTree = "<group>"; };
 		B452A3906F4344849E7DAB1A /* VoiceImport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VoiceImport.swift; sourceTree = "<group>"; };
 		B5695180FC6B548ADA2331A6 /* MemoryQuestion.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MemoryQuestion.swift; sourceTree = "<group>"; };
+		C1D1D13A88651695AE3C3F42 /* LongReview.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LongReview.swift; sourceTree = "<group>"; };
 		C6D0E196ABA915B5D1A585B3 /* MacActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MacActivity.swift; sourceTree = "<group>"; };
 		D243B426430C1174535CE1D5 /* HelpMeBeMe.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HelpMeBeMe.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D774F19C979221C171F92A10 /* WatchApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchApp.swift; sourceTree = "<group>"; };
@@ -171,6 +175,8 @@
 				54FCCA01D4676A9F901EBAF3 /* TodayView.swift */,
 				62CEB7FD7F1C1231869EA979 /* EveningReview.swift */,
 				DC6F5955953A82665174063D /* EveningView.swift */,
+				C1D1D13A88651695AE3C3F42 /* LongReview.swift */,
+				2101163F6540CC84291F6FDD /* LongView.swift */,
 			);
 			name = Sources;
 			path = Sources;
@@ -327,6 +333,8 @@
 				6C594C8D4EA67E6781A3B791 /* TodayView.swift in Sources */,
 				EF77A13490070D4B1B5A9E6B /* EveningReview.swift in Sources */,
 				98B17BB1D3EF82E4CC7116DC /* EveningView.swift in Sources */,
+				C6E07747E5BC45D6B6790A00 /* LongReview.swift in Sources */,
+				9B720E01591E2EC60104BD02 /* LongView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -347,13 +355,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = HelpMeBe.Me;
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "只在你点击录音时使用麦克风，录音保存在手表上，可主动发送到配对手机。";
 				INFOPLIST_KEY_WKApplication = YES;
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = me.helpmebe.companion;
-				MARKETING_VERSION = 0.8.0;
+				MARKETING_VERSION = 0.9.0;
 				PRODUCT_BUNDLE_IDENTIFIER = me.helpmebe.companion.watchkitapp;
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
@@ -372,7 +380,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = iOS.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = iOS.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = HelpMeBe.Me;
@@ -383,7 +391,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.8.0;
+				MARKETING_VERSION = 0.9.0;
 				PRODUCT_BUNDLE_IDENTIFIER = me.helpmebe.companion;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -398,13 +406,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = HelpMeBe.Me;
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "只在你点击录音时使用麦克风，录音保存在手表上，可主动发送到配对手机。";
 				INFOPLIST_KEY_WKApplication = YES;
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = me.helpmebe.companion;
-				MARKETING_VERSION = 0.8.0;
+				MARKETING_VERSION = 0.9.0;
 				PRODUCT_BUNDLE_IDENTIFIER = me.helpmebe.companion.watchkitapp;
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
@@ -537,7 +545,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = iOS.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = iOS.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = HelpMeBe.Me;
@@ -548,7 +556,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.8.0;
+				MARKETING_VERSION = 0.9.0;
 				PRODUCT_BUNDLE_IDENTIFIER = me.helpmebe.companion;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

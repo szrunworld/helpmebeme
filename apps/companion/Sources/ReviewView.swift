@@ -14,8 +14,11 @@ struct ReviewView<Detail: View>: View {
         let recap: EveningReview
     }
 
-    @State private var weekly = false
-    @State private var weekEnd = Date()
+    private enum RangeMode { case daily, weekly, longTerm }
+    @State private var mode: RangeMode = .daily
+    @State private var weekEnd: Date?
+    @State private var longEnd: Date?
+    @State private var span: LongReview.Span = .month
     @State private var suggestion: String?
     @State private var running = false
     @State private var status: String?
@@ -29,18 +32,33 @@ struct ReviewView<Detail: View>: View {
         let entry = original.flatMap { id in model.items.first { $0.id == id } }
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
-                Picker("时间范围", selection: $weekly) {
-                    Text("每日回顾").tag(false)
-                    Text("七天回顾").tag(true)
+                Picker("时间范围", selection: $mode) {
+                    Text("每日回顾").tag(RangeMode.daily)
+                    Text("七天回顾").tag(RangeMode.weekly)
+                    Text("长期回顾").tag(RangeMode.longTerm)
                 }.pickerStyle(.segmented).labelsHidden()
-                let daily = Binding<Date>(get: { day }, set: select)
-                DatePicker(weekly ? "回顾截至" : "回顾日期", selection: weekly ? $weekEnd : daily,
-                           in: ...Date(), displayedComponents: .date).font(.headline)
-                    .environment(\.locale, CompanionStyle.chinese)
-                if weekly {
-                    WeeklyView(model: model, ending: weekEnd) { date in
+                HStack {
+                    DatePicker(mode == .daily ? "回顾日期" : "回顾截至", selection: dateSelection,
+                               in: ...Date(), displayedComponents: .date).font(.headline)
+                        .environment(\.locale, CompanionStyle.chinese)
+                    if mode == .longTerm {
+                        Spacer()
+                        Picker("周数", selection: $span) {
+                            Text("4 周").tag(LongReview.Span.month)
+                            Text("12 周").tag(LongReview.Span.quarter)
+                        }.labelsHidden().fixedSize()
+                    }
+                }
+                if mode == .longTerm {
+                    LongView(model: model, ending: dateSelection.wrappedValue, span: span,
+                             open: showOriginal) { date in
+                        weekEnd = date
+                        mode = .weekly
+                    }
+                } else if mode == .weekly {
+                    WeeklyView(model: model, ending: dateSelection.wrappedValue) { date in
                         select(date)
-                        weekly = false
+                        mode = .daily
                     }
                 } else if let snapshot {
                     EveningView(model: model, recap: snapshot.recap, review: snapshot.review, open: showOriginal) { draft in
@@ -82,7 +100,7 @@ struct ReviewView<Detail: View>: View {
             refresh(items)
         }
         .onChange(of: snapshot?.review.sources) { _, _ in reset() }
-        .onChange(of: weekly) { _, _ in reset() }
+        .onChange(of: mode) { _, _ in reset() }
         .onChange(of: day) { _, _ in reset(); refresh(model.items) }
         .onChange(of: phase) { _, value in
             if value == .background { reset() }
@@ -98,6 +116,23 @@ struct ReviewView<Detail: View>: View {
             }
         }
         .onDisappear { reset() }
+    }
+
+    private var dateSelection: Binding<Date> {
+        Binding(get: {
+            switch mode {
+            case .daily: return day
+            case .weekly: return Calendar.current.startOfDay(for: weekEnd ?? clock)
+            case .longTerm: return Calendar.current.startOfDay(for: longEnd ?? clock)
+            }
+        }, set: { date in
+            let value = Calendar.current.isDateInToday(date) ? nil : date
+            switch mode {
+            case .daily: select(date)
+            case .weekly: weekEnd = value
+            case .longTerm: longEnd = value
+            }
+        })
     }
 
     private func showOriginal(_ id: UUID) {
