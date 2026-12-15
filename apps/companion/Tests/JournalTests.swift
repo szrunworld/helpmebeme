@@ -22,10 +22,14 @@ struct JournalTests {
         try file.write(from: buffer)
     }
 
-    static func main() throws {
+    @MainActor static func main() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try Journal(root: root)
+        try testVoiceImport(store)
+        try testParts(store)
+        try await testSpeech(store)
+        if CommandLine.arguments.contains("--extended") { try longRecording(store) }
         let now = Date(timeIntervalSince1970: 1800000000)
         var clip = Entry(.voice, title: "个人口述", start: now)
         clip.markers = [0.2, 0.75]

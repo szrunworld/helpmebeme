@@ -24,3 +24,14 @@
 手表先评估独立录音、手机可靠落盘后的传输确认、心率采样缺口及睡眠延迟。健康用途独立评审，不在普通录音中启动训练会话。后续是否投入取决于缺失情境、平台用途和用户授权。未验证前均不作为对外承诺。
 
 [原生工程与验收步骤](../apps/companion/README.md)
+
+## 0.2 版与手表传输验证
+
+手动导入 M4A 已可作为早期体验。来源由用户选择，不能据此声称手表已经配对。设备端转写遵循 [Apple 离线识别说明](https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition)，先检查支持能力，再强制本机处理。
+
+手表直连进入开发前需具备 watchOS SDK、iPhone 与配对手表。计划按以下顺序验证。
+
+1. 只测试用户主动录音。每段在手表持久化，用设备标识、会话 ID、序号、采集时间、字节数和内容摘要描述。离线时可回放并显示等待传输。
+2. 手机在 [WatchConnectivity 文件回调](https://developer.apple.com/documentation/watchconnectivity/wcsessiondelegate/session%28_%3Adidreceive%3A%29?language=objc) 返回前把临时文件移进私有目录。异步校验文件，原子写入记录，再读回校验。收到重复段按同一标识返回相同确认，相同标识内容不同则报冲突。
+3. 手机向手表确认具体分段和内容摘要。传输任务结束不能当作手机持久化成功。确认前不自动清理手表原件，明确由本人主动删除的除外。删除标记先于补传处理。
+4. 真机验收断网重连、乱序、重复、接收中被杀、磁盘已满、确认丢失与离线删除。记下恢复时长、电量和缺段，不从模拟器结果推断手表可用性。

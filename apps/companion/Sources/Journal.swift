@@ -9,6 +9,10 @@ struct Entry: Codable, Identifiable, Equatable {
     var title: String
     var feeling = ""
     var seconds: Double = 0
+    var partDurations: [Double]?
+    var transcript: Transcript?
+    var importDigest: String?
+    var importedFromWatch: Bool?
     var interrupted = false
     var expires: Date?
     struct CheckIn: Codable, Equatable {
@@ -111,10 +115,13 @@ struct Journal {
 
     func finalize(_ draft: Entry, interrupted: Bool) throws -> Entry {
         var entry = draft
-        let duration = (try? AVAudioPlayer(contentsOf: audio(draft.id)))?.duration ?? 0
-        guard duration.isFinite && duration > 0 else { throw JournalError.damaged }
-        entry.seconds = duration
-        entry.interrupted = interrupted
+        let parts = availableParts(draft.id)
+        guard !parts.seconds.isEmpty else { throw JournalError.damaged }
+        entry.partDurations = parts.seconds
+        entry.seconds = parts.seconds.reduce(0, +)
+        entry.interrupted = interrupted || parts.damaged
+        entry.markers.removeAll { $0 >= entry.seconds }
+        entry.checkIns.removeAll { $0.offset >= entry.seconds }
         try update(entry)
         return entry
     }

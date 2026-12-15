@@ -10,10 +10,18 @@
 		316F61E53EC13E72529F7DC7 /* AudioJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFA9AFA9D3596A3A782677B1 /* AudioJournal.swift */; };
 		AB596051CF3C33333209A187 /* Companion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6415D04D1EB3CB77ACABCFFB /* Companion.swift */; };
 		BCEFF12E68A23FCABAEC7FC5 /* Journal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34443E02327518CA90FCAD8C /* Journal.swift */; };
+		A1E67BF69A2E41549DDAA324 /* LocalSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1A1F957C22245ADAE85C2B4 /* LocalSpeech.swift */; };
+		CC21559644F04F248D0782C9 /* VoiceImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B452A3906F4344849E7DAB1A /* VoiceImport.swift */; };
+		68450833A11C422BBD4A9172 /* Transcript.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38F38A55B1F640F0B778B6A6 /* Transcript.swift */; };
+		2F4F32D6B3B744BE89FB4899 /* AudioParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4714B14FF254A3F953E12E2 /* AudioParts.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		34443E02327518CA90FCAD8C /* Journal.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Journal.swift; sourceTree = "<group>"; };
+		E1A1F957C22245ADAE85C2B4 /* LocalSpeech.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LocalSpeech.swift; sourceTree = "<group>"; };
+		B452A3906F4344849E7DAB1A /* VoiceImport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VoiceImport.swift; sourceTree = "<group>"; };
+		38F38A55B1F640F0B778B6A6 /* Transcript.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Transcript.swift; sourceTree = "<group>"; };
+		A4714B14FF254A3F953E12E2 /* AudioParts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AudioParts.swift; sourceTree = "<group>"; };
 		6415D04D1EB3CB77ACABCFFB /* Companion.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Companion.swift; sourceTree = "<group>"; };
 		D243B426430C1174535CE1D5 /* HelpMeBeMe.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HelpMeBeMe.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		EFA9AFA9D3596A3A782677B1 /* AudioJournal.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AudioJournal.swift; sourceTree = "<group>"; };
@@ -43,6 +51,10 @@
 				EFA9AFA9D3596A3A782677B1 /* AudioJournal.swift */,
 				6415D04D1EB3CB77ACABCFFB /* Companion.swift */,
 				34443E02327518CA90FCAD8C /* Journal.swift */,
+				E1A1F957C22245ADAE85C2B4 /* LocalSpeech.swift */,
+				B452A3906F4344849E7DAB1A /* VoiceImport.swift */,
+				38F38A55B1F640F0B778B6A6 /* Transcript.swift */,
+				A4714B14FF254A3F953E12E2 /* AudioParts.swift */,
 			);
 			name = Sources;
 			path = Sources;
@@ -132,6 +144,10 @@
 				316F61E53EC13E72529F7DC7 /* AudioJournal.swift in Sources */,
 				AB596051CF3C33333209A187 /* Companion.swift in Sources */,
 				BCEFF12E68A23FCABAEC7FC5 /* Journal.swift in Sources */,
+				A1E67BF69A2E41549DDAA324 /* LocalSpeech.swift in Sources */,
+				CC21559644F04F248D0782C9 /* VoiceImport.swift in Sources */,
+				68450833A11C422BBD4A9172 /* Transcript.swift in Sources */,
+				2F4F32D6B3B744BE89FB4899 /* AudioParts.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -144,15 +160,16 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = HelpMeBe.Me;
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "将你选中的录音在本机转成带时间的文字，方便搜索与回听。";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "仅在你主动开始时录制声音。声音保留在本机，录制他人前请先征得同意。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = me.helpmebe.companion;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -283,15 +300,16 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = HelpMeBe.Me;
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "将你选中的录音在本机转成带时间的文字，方便搜索与回听。";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "仅在你主动开始时录制声音。声音保留在本机，录制他人前请先征得同意。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = me.helpmebe.companion;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
