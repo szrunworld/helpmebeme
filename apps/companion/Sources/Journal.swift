@@ -1,0 +1,146 @@
+import Foundation
+import AVFoundation
+
+struct Entry: Codable, Identifiable, Equatable {
+    enum Kind: String, Codable { case voice, note, desktop }
+    let id: UUID
+    let kind: Kind
+    var start: Date
+    var title: String
+    var feeling = ""
+    var seconds: Double = 0
+    var interrupted = false
+    var expires: Date?
+    struct CheckIn: Codable, Equatable {
+        let offset: Double
+        let observedAt: Date
+        let feeling: String
+    }
+
+    var markers: [Double] = []
+    var checkIns: [CheckIn] = []
+
+    init(_ kind: Kind, title: String, start: Date = Date(), id: UUID = UUID(), temporary: Bool = false) {
+        self.kind = kind
+        self.title = title
+        self.start = start
+        self.id = id
+        expires = temporary ? start.addingTimeInterval(7 * 86400) : nil
+    }
+}
+
+// An explicit, narrow transfer format. Never serialize audio, check-ins or window titles here.
+struct DesktopSummary: Codable {
+    let version: Int
+    let id: UUID
+    let start: Date
+    let seconds: Double
+    let title: String
+
+    static func encode(_ item: Entry) throws -> Data {
+        guard item.kind == .desktop else { throw JournalError.invalid }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        return try encoder.encode(Self(version: 1, id: item.id, start: item.start,
+                                       seconds: item.seconds, title: item.title))
+    }
+
+    static func decode(_ data: Data, now: Date = Date()) throws -> Entry {
+        guard data.count <= 16384 else { throw JournalError.invalid }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let summary = try? decoder.decode(Self.self, from: data),
+              summary.version == 1, (1...86400).contains(summary.seconds),
+              summary.start.addingTimeInterval(summary.seconds) <= now.addingTimeInterval(1),
+              summary.start > now.addingTimeInterval(-7 * 86400),
+              !summary.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              summary.title.count <= 120 else { throw JournalError.invalid }
+        var entry = Entry(.desktop, title: summary.title, start: summary.start, id: summary.id, temporary: true)
+        entry.seconds = summary.seconds
+        return entry
+    }
+}
+
+enum JournalError: LocalizedError {
+    case invalid, duplicate, damaged, unavailable
+    var errorDescription: String? {
+        switch self {
+        case .invalid: return "请选择最近七天内有效的 Mac 活动摘要。"
+        case .duplicate: return "这条活动已在时间线中，无需重复导入。"
+        case .damaged: return "录音没有可播放的内容。请检查麦克风与剩余空间。"
+        case .unavailable: return "本机记录暂不可用，原有文件不会被覆盖。"
+        }
+    }
+}
+
+struct Journal {
+    let root: URL
+    private let fm = FileManager.default
+
+    init(root: URL) throws {
+        self.root = root
+        try fm.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        var directory = root
+        try directory.setResourceValues(values)
+    }
+
+    private func folder(_ id: UUID) -> URL {
+        root.appendingPathComponent(id.uuidString, isDirectory: true)
+    }
+
+    func audio(_ id: UUID) -> URL { folder(id).appendingPathComponent("voice.m4a") }
+
+    func create(_ entry: Entry) throws {
+        let directory = folder(entry.id)
+        guard !fm.fileExists(atPath: directory.path) else { throw JournalError.duplicate }
+        try fm.createDirectory(at: directory, withIntermediateDirectories: false)
+        do { try update(entry) }
+        catch { try? fm.removeItem(at: directory); throw error }
+    }
+
+    func update(_ entry: Entry) throws {
+        let file = folder(entry.id).appendingPathComponent("entry.json")
+        try JSONEncoder().encode(entry).write(to: file, options: .atomic)
+    }
+
+    func remove(_ id: UUID) throws {
+        try fm.removeItem(at: folder(id))
+    }
+
+    func finalize(_ draft: Entry, interrupted: Bool) throws -> Entry {
+        var entry = draft
+        let duration = (try? AVAudioPlayer(contentsOf: audio(draft.id)))?.duration ?? 0
+        guard duration.isFinite && duration > 0 else { throw JournalError.damaged }
+        entry.seconds = duration
+        entry.interrupted = interrupted
+        try update(entry)
+        return entry
+    }
+
+    // Register a draft before requesting samples. On relaunch recover finalized containers
+    // and expose incomplete ones for explicit deletion rather than hiding or erasing them.
+    func read(now: Date = Date(), excluding: UUID? = nil,
+              onUnreadable: () -> Void = {}) throws -> [Entry] {
+        var items: [Entry] = []
+        for directory in try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
+            guard let id = UUID(uuidString: directory.lastPathComponent), id != excluding else { continue }
+            let file = directory.appendingPathComponent("entry.json")
+            guard var entry = try? JSONDecoder().decode(Entry.self, from: Data(contentsOf: file)), entry.id == id else {
+                onUnreadable()
+                continue
+            }
+            if let until = entry.expires, until <= now {
+                try remove(id)
+                continue
+            }
+            if entry.kind == .voice && entry.seconds == 0 {
+                do { entry = try finalize(entry, interrupted: true) }
+                catch JournalError.damaged { entry.interrupted = true }
+            }
+            items.append(entry)
+        }
+        return items.sorted { $0.start > $1.start }
+    }
+}

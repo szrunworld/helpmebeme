@@ -47,3 +47,7 @@ src/
 - `/design/`：完整产品与品牌参考文档
 
 参考文档章节：⓪ 产品理念 Why · ① 品牌标识 Logo · ② 设计系统 Design System · ③ 产品设计稿 Wireframes · ④ 市场与验证 GTM。
+
+## 原生录音与时间线
+
+[apps/companion](apps/companion/README.md) 为独立的 iPhone 与 Mac 开发版，支持本机录音、感受标记、文字和电脑活动摘要。构建与测试不依赖 Astro 或生产账号。

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+    <key>CFBundleDisplayName</key><string>HelpMeBe.Me</string>
+    <key>CFBundleName</key><string>HelpMeBeMe</string>
+    <key>CFBundleExecutable</key><string>HelpMeBeMe</string>
+    <key>CFBundleIdentifier</key><string>me.helpmebe.companion</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>0.1.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>NSMicrophoneUsageDescription</key><string>仅在你主动开始时录制声音。原声保留在本机，录制他人前请先征得同意。</string>
+</dict></plist>

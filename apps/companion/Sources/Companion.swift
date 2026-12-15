@@ -1,0 +1,352 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+private let forest = Color(red: 0.23, green: 0.36, blue: 0.32)
+private let paper = Color(red: 0.98, green: 0.973, blue: 0.952)
+private let ink = Color(red: 0.15, green: 0.15, blue: 0.13)
+
+private func clock(_ seconds: Double) -> String {
+    String(format: "%02d:%02d", Int(seconds) / 60, Int(seconds) % 60)
+}
+
+private struct SummaryFile: FileDocument {
+    static let readableContentTypes: [UTType] = [.json]
+    let data: Data
+    init(_ entry: Entry) throws { data = try DesktopSummary.encode(entry) }
+    init(configuration: ReadConfiguration) throws {
+        guard let bytes = configuration.file.regularFileContents else { throw JournalError.invalid }
+        data = bytes
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
+@main
+struct Companion: App {
+    var body: some Scene {
+        #if os(macOS)
+        Window("HelpMeBe.Me", id: "timeline") {
+            Timeline().frame(minWidth: 430, minHeight: 600)
+        }
+        .defaultSize(width: 530, height: 790)
+        #else
+        WindowGroup { Timeline() }
+        #endif
+    }
+}
+
+private struct Timeline: View {
+    @StateObject private var model = AudioJournal()
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var editing: Entry?
+    @State private var removing: Entry?
+    @State private var preview: Entry?
+    @State private var importing = false
+    @State private var exporting = false
+    @State private var file: SummaryFile?
+    @State private var chooseRetention = false
+    @State private var privacy = false
+    @State private var query = ""
+    @AppStorage("voiceRetention") private var retention = ""
+    private var busy: Bool { model.draft != nil || model.pending }
+    private var filtered: [Entry] {
+        model.items.filter { item in
+            query.isEmpty || item.title.localizedCaseInsensitiveContains(query)
+                || item.feeling.localizedCaseInsensitiveContains(query)
+                || item.checkIns.contains { $0.feeling.localizedCaseInsensitiveContains(query) }
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                ZStack {
+                    Circle().trim(from: 0.13, to: 0.98)
+                        .stroke(forest, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .rotationEffect(.degrees(-64))
+                    Circle().fill(forest).frame(width: 4, height: 4).offset(x: 8, y: -7)
+                }.frame(width: 22, height: 22)
+                Text("HelpMeBe.Me").font(.system(size: 20, design: .serif))
+                Spacer()
+                Button { privacy = true } label: {
+                    Label("仅本机", systemImage: "lock").font(.callout)
+                }.disabled(busy)
+            }.padding(.horizontal, 22).padding(.vertical, 15)
+            recorder.padding(.horizontal, 20).padding(.bottom, 12)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack {
+                        Text("时间线").font(.title3.bold())
+                        Spacer()
+                        Menu {
+                            #if os(macOS)
+                            Button("添加电脑活动摘要") {
+                                editing = Entry(.desktop, title: "", start: Date().addingTimeInterval(-1800), temporary: true)
+                            }
+                            #endif
+                            Button("导入 Mac 摘要") { importing = true }
+                        } label: { Label("电脑活动", systemImage: "laptopcomputer") }
+                        .fixedSize().disabled(busy || !model.ready)
+                    }
+                    if !model.items.isEmpty {
+                        TextField("搜索标题和当时的感受", text: $query)
+                            .textFieldStyle(.roundedBorder)
+                    }
+                    if filtered.isEmpty {
+                        VStack(spacing: 10) {
+                            Image(systemName: "leaf").font(.title2).foregroundStyle(forest)
+                            Text(query.isEmpty ? "时间线还是空的" : "没有匹配的记录")
+                                .font(.headline)
+                            Text(query.isEmpty ? "录音、随记和导入的电脑活动\n会按发生时间排列在这里。" : "试试另一个关键词。")
+                                .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        }.frame(maxWidth: .infinity).padding(.vertical, 35)
+                    }
+                    let dates = Dictionary(grouping: filtered) { Calendar.current.startOfDay(for: $0.start) }
+                    ForEach(dates.keys.sorted(by: >), id: \.self) { date in
+                        Text(date.formatted(.dateTime.year().month().day().weekday().locale(Locale(identifier: "zh_CN"))))
+                            .font(.callout.weight(.medium)).foregroundStyle(forest)
+                        ForEach(dates[date] ?? []) { item in row(item) }
+                    }
+                }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .background(paper).foregroundStyle(ink).tint(forest).preferredColorScheme(.light)
+        .buttonStyle(.borderless)
+        .onChange(of: scenePhase) { _, phase in model.sceneChanged(phase) }
+        .onDisappear { model.cancelRequest(); model.finish(interrupted: true); model.stopPlayer() }
+        .sheet(item: $editing) { item in
+            EditItem(item: item, existing: model.items.contains(where: { $0.id == item.id })) { updated, existing in
+                try model.save(updated, edit: existing)
+                query = ""
+            }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+            do {
+                let url = try result.get()
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                let handle = try FileHandle(forReadingFrom: url)
+                defer { try? handle.close() }
+                preview = try DesktopSummary.decode(handle.read(upToCount: 16385) ?? Data())
+            } catch { model.message = error.localizedDescription }
+        }
+        .fileExporter(isPresented: $exporting, document: file, contentType: .json, defaultFilename: "HelpMeBe-Activity") { result in
+            if case .failure(let error) = result { model.message = error.localizedDescription }
+            file = nil
+        }
+        .alert("导入这条电脑活动？", isPresented: presented($preview), presenting: preview) { item in
+            Button("导入") {
+                do { try model.save(item); query = "" } catch { model.message = error.localizedDescription }
+            }
+            Button("取消", role: .cancel) {}
+        } message: { item in Text("\(item.title)\n\(item.start.formatted()) · \(Int(item.seconds / 60)) 分钟\n自发生时起保留 7 天。") }
+        .alert("删除这条记录？", isPresented: presented($removing), presenting: removing) { item in
+            Button("删除", role: .destructive) { model.remove(item) }
+            Button("取消", role: .cancel) {}
+        } message: { _ in Text("本机记录、原声和备注将一并删除，无法恢复。手动导出的副本不受影响。") }
+        .alert("录音保留多久？", isPresented: $chooseRetention) {
+            Button("保留到我删除") { begin("keep") }
+            Button("7 天后清除") { begin("week") }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("选择后开始录音。只在本机保存，不上传。请先征得在场者同意。可在每段录音里单独修改。")
+        }
+        .alert("你的本机记录", isPresented: $privacy) {
+            Button("修改下次录音的保留选择") { retention = "" }
+            Button("知道了", role: .cancel) {}
+        } message: {
+            Text("没有登录、云端同步或自动监听。感受来自你本人，不读取健康数据。文字随记保留到你删除。电脑摘要 7 天后清理。过期文件在打开应用或刷新记录时清理。导出摘要是明文文件，请自行保管。")
+        }
+        .alert("HelpMeBe.Me", isPresented: presented($model.message)) { Button("好") {} }
+            message: { Text(model.message ?? "") }
+    }
+
+    private func presented<T>(_ value: Binding<T?>) -> Binding<Bool> {
+        Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
+    }
+
+    private func begin(_ policy: String) {
+        retention = policy
+        query = ""
+        Task { await model.start(temporary: policy == "week") }
+    }
+
+    private var recorder: some View {
+        VStack(spacing: 15) {
+            if let draft = model.draft {
+                HStack {
+                    Circle().fill(model.paused ? .orange : .red).frame(width: 9, height: 9)
+                    Text(model.paused ? "已暂停" : "正在录音")
+                    Spacer()
+                    Text(clock(model.elapsed)).monospacedDigit().font(.title2)
+                }
+                HStack(spacing: 20) {
+                    Button(model.paused ? "继续" : "暂停") { model.togglePause() }
+                    Button("标记 · \(draft.markers.count)") { model.mark() }.disabled(model.paused)
+                    Spacer()
+                    Button("结束录音") { model.finish() }.buttonStyle(.borderedProminent)
+                }
+                HStack {
+                    Menu {
+                        ForEach(["放松", "专注", "兴奋", "紧张", "疲惫"], id: \.self) { feeling in
+                            Button(feeling) { model.mark(feeling: feeling) }
+                        }
+                    } label: { Label("记下此刻的感受", systemImage: "leaf") }
+                    .fixedSize().disabled(model.paused)
+                    Spacer()
+                    if let moment = draft.checkIns.last {
+                        Text(clock(moment.offset) + " · " + moment.feeling).font(.caption)
+                    }
+                }
+                Text("请保持应用在前台，中断时会尝试保留已录部分。").font(.caption)
+            } else if model.pending {
+                ProgressView("等待麦克风授权")
+                Button("取消") { model.cancelRequest() }
+            } else {
+                Text("此刻，想记下什么？").font(.system(size: 23, design: .serif))
+                HStack(spacing: 20) {
+                    Button {
+                        if retention.isEmpty { chooseRetention = true } else { begin(retention) }
+                    } label: {
+                        Label("开始录音", systemImage: "mic.fill")
+                            .padding(.horizontal, 15).frame(minHeight: 46).background(forest, in: Capsule())
+                            .foregroundStyle(.white)
+                    }
+                    Button { editing = Entry(.note, title: "") } label: {
+                        Label("写一句", systemImage: "square.and.pencil")
+                    }
+                }.disabled(!model.ready)
+                Text(retention.isEmpty ? "首次录音时选择原声保留时间" :
+                    (retention == "week" ? "原声保留 7 天" : "原声保留到你删除") + " · 请在前台录音")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }.frame(maxWidth: .infinity).padding(20)
+            .background(Color(red: 0.91, green: 0.94, blue: 0.92), in: RoundedRectangle(cornerRadius: 22))
+    }
+
+    private func row(_ item: Entry) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                let voice = item.kind == .voice
+                Image(systemName: voice ? "waveform" : item.kind == .desktop ? "laptopcomputer" : "pencil")
+                Text(item.start.formatted(date: .omitted, time: .shortened)).monospacedDigit()
+                Text(voice ? clock(item.seconds) : item.kind == .desktop ? "电脑 · \(Int(item.seconds / 60)) 分钟" : "随记")
+                Spacer()
+                Menu {
+                    if item.kind != .desktop {
+                        Button("编辑记录和感受") { editing = item }
+                    } else {
+                        Button("导出明文摘要") {
+                            do { file = try SummaryFile(item); exporting = true }
+                            catch { model.message = error.localizedDescription }
+                        }
+                    }
+                    Button("删除", role: .destructive) { removing = item }
+                } label: { Image(systemName: "ellipsis.circle").frame(width: 38, height: 30) }
+                .fixedSize().accessibilityLabel("记录选项")
+            }.foregroundStyle(forest).font(.callout)
+            Text(item.title).font(.headline).textSelection(.enabled)
+            if !item.feeling.isEmpty { Text("当时的感受 · " + item.feeling).font(.callout) }
+            if item.interrupted {
+                Text(item.seconds > 0 ? "录音曾中断，请回听确认" : "录音未完成，无法播放")
+                    .foregroundStyle(.orange).font(.callout)
+            }
+            if item.kind == .voice && item.seconds > 0 {
+                let playing = model.playing == item.id
+                HStack {
+                    Button {
+                        if playing { model.stopPlayer() } else { model.play(item) }
+                    } label: {
+                        Label(playing ? "停止" : "回放", systemImage: playing ? "stop.fill" : "play.fill")
+                    }
+                    if playing {
+                        Slider(value: Binding(get: { model.position }, set: { model.seek($0) }), in: 0...item.seconds)
+                        Text(clock(model.position)).monospacedDigit().font(.caption)
+                    } else {
+                        Spacer()
+                        Button("补记感受") { editing = item }
+                    }
+                }.frame(minHeight: 34)
+                if !item.checkIns.isEmpty {
+                    Text("我的感受 · 点击回听").font(.caption).foregroundStyle(.secondary)
+                    ScrollView(.horizontal) {
+                        HStack {
+                            ForEach(item.checkIns.indices, id: \.self) { i in
+                                let moment = item.checkIns[i]
+                                Button(clock(moment.offset) + "  " + moment.feeling) {
+                                    model.play(item, at: moment.offset)
+                                }.padding(8).background(forest.opacity(0.08), in: Capsule())
+                            }
+                        }
+                    }
+                }
+                if !item.markers.isEmpty {
+                    ScrollView(.horizontal) {
+                        HStack {
+                            ForEach(item.markers.indices, id: \.self) { i in
+                                Button("▸ " + clock(item.markers[i])) { model.play(item, at: item.markers[i]) }
+                            }
+                        }
+                    }
+                }
+            }
+            Text(item.expires.map { $0.formatted() + " 到期" } ?? "本机保存，直到你删除")
+                .foregroundStyle(.secondary).font(.caption)
+        }.padding(15).background(Color.white, in: RoundedRectangle(cornerRadius: 16)).disabled(busy)
+    }
+}
+
+private struct EditItem: View {
+    @State var item: Entry
+    let existing: Bool
+    let commit: (Entry, Bool) throws -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var end = Date()
+    @State private var issue = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(item.kind == .desktop ? "一段电脑活动" : "记下这一刻").font(.title2)
+            TextField(item.kind == .voice ? "给录音起个名字" : "发生了什么？", text: $item.title, axis: .vertical)
+                .lineLimit(2...5).textFieldStyle(.roundedBorder)
+            if item.kind == .desktop {
+                DatePicker("开始", selection: $item.start, in: Date().addingTimeInterval(-7 * 86400)...Date())
+                DatePicker("结束", selection: $end, in: ...Date())
+                Text("只写愿意分享的摘要，最多 120 字。七天后清除。").font(.caption)
+            } else {
+                TextField("当时感觉怎么样？（选填）", text: $item.feeling).textFieldStyle(.roundedBorder)
+                if item.kind == .voice {
+                    Toggle("保留到我删除", isOn: Binding(get: { item.expires == nil }, set: {
+                        item.expires = $0 ? nil : Date().addingTimeInterval(7 * 86400)
+                    }))
+                    if !item.checkIns.isEmpty {
+                        Button("移除所有感受标记（保存后生效）", role: .destructive) { item.checkIns = [] }
+                    }
+                    if let until = item.expires { Text("清理日期 " + until.formatted()).font(.caption) }
+                } else if !existing {
+                    DatePicker("发生时间", selection: $item.start, in: ...Date())
+                }
+            }
+            if !issue.isEmpty { Text(issue).foregroundStyle(.red) }
+            HStack {
+                Button("取消") { dismiss() }
+                Spacer()
+                Button("保存") {
+                    do {
+                        item.title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if item.kind == .desktop {
+                            item.seconds = end.timeIntervalSince(item.start)
+                            guard item.title.count <= 120, (1...86400).contains(item.seconds) else {
+                                issue = "摘要最多 120 字。请检查起止时间，时长不超过一天。"; return
+                            }
+                            item.expires = item.start.addingTimeInterval(7 * 86400)
+                        }
+                        try commit(item, existing)
+                        dismiss()
+                    } catch { issue = error.localizedDescription }
+                }.buttonStyle(.borderedProminent).disabled(item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }.padding(25).tint(forest).frame(minWidth: 300)
+    }
+}
